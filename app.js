@@ -11,6 +11,9 @@ $('#syncpill').onclick=()=>GH()?sync():showTab('data');
 async function subline(){const s=await allSnaps();$('#subline').textContent=s.length?`${s.length} snapshot${s.length>1?'s':''} · latest ${s[s.length-1].date}`:'Last Z alliance stats';return s;}
 window.addEventListener('datachanged',()=>{subline();const t=curTab();if(t==='compare'||t==='players'||t==='data')showTab(t);});
 (async()=>{
+ // opened from a setup link: connect, then remove the code from the address bar
+ if(location.hash.includes('setup=')){const ok=useSetup(location.hash);history.replaceState(null,'',location.pathname+location.search);
+  toast(ok?'Cloud sync connected':'That setup link is not valid. Ask for a new one.');}
  const s=await subline();
  // open the dashboard; with no data yet, start on Import
  showTab(s.length?'compare':'import');

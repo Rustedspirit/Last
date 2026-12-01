@@ -84,13 +84,27 @@
 
 <section id="data">
  <div class="card"><h2>Saved snapshots</h2><div id="snaps" class="mu"></div></div>
- <div class="card"><h2>Cloud sync (private GitHub repo)</h2>
-  <p class="mu">Each snapshot is saved as a small file in your private data repo. The token stays on this device only and is never put in the public site.</p>
-  <div class="row"><input id="ghrepo" placeholder="username/alliance-data" style="flex:1" autocapitalize="off" autocorrect="off"></div>
-  <div class="row"><input id="ghtok" type="password" style="flex:1" autocomplete="off"></div>
-  <label class="chk"><input type="checkbox" id="ghro"> View only on this device (download, never upload). Use with a read-only token.</label>
-  <div class="row"><button class="p" id="ghsave">Save &amp; sync now</button><button class="g" id="ghoff">Disconnect</button></div>
-  <div class="mu" id="ghstat"></div></div>
+ <div class="card"><h2>Cloud sync</h2>
+  <div id="syncon" hidden><div class="row"><span style="flex:1">✓ Connected to the private alliance data<span id="syncmode"></span></span><button class="g" id="ghnow">Sync now</button></div></div>
+  <div id="syncoff" hidden>
+   <p class="mu">Paste the setup link you were sent to connect this device to the private alliance data.</p>
+   <div class="row"><input id="ghlink" placeholder="Paste setup link" style="flex:1" autocapitalize="off" autocorrect="off" autocomplete="off"><button class="p" id="ghlinkgo">Connect</button></div>
+  </div>
+  <div class="mu" id="ghstat"></div>
+  <details id="ghadv"><summary>Sync settings</summary>
+   <p class="mu">Player data lives in a private GitHub repo. The token is kept on this device only and is never put in the public site.</p>
+   <div class="row"><input id="ghrepo" style="flex:1" autocapitalize="off" autocorrect="off"></div>
+   <div class="row"><input id="ghtok" type="password" style="flex:1" autocomplete="off"></div>
+   <label class="chk"><input type="checkbox" id="ghro"> View only on this device (download, never upload). Use with a read-only token.</label>
+   <div class="row"><button class="p" id="ghsave">Save &amp; sync now</button><button class="g danger" id="ghoff">Disconnect</button></div>
+   <div class="sep"></div>
+   <h2>Make a setup link</h2>
+   <p class="mu">Connects another device, or an officer, in one tap. Paste a token made for that person, or leave it empty to use this device's token (for your own other devices). The link works like a password: send it privately.</p>
+   <div class="row"><input id="lktok" type="password" placeholder="Token for this person (optional)" style="flex:1" autocomplete="off"></div>
+   <label class="chk"><input type="checkbox" id="lkro"> View only link</label>
+   <div class="row"><button class="g" id="lkmake">Make link</button><button class="g" id="lkcopy" hidden>Copy link</button></div>
+   <textarea id="lkout" readonly rows="3" hidden></textarea>
+  </details></div>
  <div class="card"><h2>Backup</h2>
   <p class="mu">Browser storage can be cleared by the phone. Export after each import and keep the file somewhere safe.</p>
   <div class="row"><button class="g" id="exp">Export backup (JSON)</button>

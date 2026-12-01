@@ -1,10 +1,20 @@
 /* data.js: Data tab. Snapshot list, cloud sync settings, backup export/import. */
 async function renderData(){
  const s=await allSnaps(),c=GH();
- $('#ghrepo').value=(c||{}).repo||'';$('#ghro').checked=!!(c&&c.ro);
+ $('#syncon').hidden=!c;$('#syncoff').hidden=!!c;$('#ghadv').open=false;
+ $('#syncmode').textContent=c&&c.ro?' (view only)':'';
+ $('#ghrepo').value=(c||{}).repo||DEFAULT_REPO;$('#ghro').checked=!!(c&&c.ro);
  $('#ghtok').placeholder=c?'Token saved on this device (paste to replace)':'Token (starts with github_pat_)';
+ $('#lkout').hidden=$('#lkcopy').hidden=true;$('#lkout').value='';
  $('#snaps').innerHTML=s.length?[...s].reverse().map(x=>`<div class="snap"><span style="flex:1"><b style="color:var(--tx)">${x.date}</b> · ${x.players.length} players${x.dirty&&c&&!c.ro?' · <span class="flag">not uploaded yet</span>':''}</span><button class="g danger" data-d="${x.date}">Delete</button></div>`).join(''):'None yet.';
  $('#ver').textContent=`Alliance Tracker ${APP_VERSION}`;}
+$('#ghnow').onclick=()=>sync();
+$('#ghlinkgo').onclick=()=>{if(!useSetup($('#ghlink').value)){alert('That does not look like a setup link. Ask for a new one.');return;}
+ $('#ghlink').value='';toast('Cloud sync connected');renderData();sync();};
+$('#lkmake').onclick=()=>{const t=$('#lktok').value.trim()||(GH()||{}).token;
+ if(!t){alert('Paste a token first.');return;}
+ $('#lkout').value=makeSetupLink(t,$('#lkro').checked);$('#lkout').hidden=$('#lkcopy').hidden=false;$('#lktok').value='';};
+$('#lkcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#lkout').value);toast('Link copied. Send it privately.');}catch(e){$('#lkout').select();}};
 $('#snaps').addEventListener('click',async e=>{const d=e.target.dataset.d;if(d&&confirm(`Delete snapshot ${d}?`)){await delSnap(d);resetSel=true;renderData();}});
 $('#exp').onclick=async()=>{
  const blob=new Blob([JSON.stringify({v:1,snaps:await allSnaps()})],{type:'application/json'});
@@ -18,5 +28,5 @@ $('#ghsave').onclick=()=>{
  const repo=$('#ghrepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/$/,''),token=$('#ghtok').value.trim()||(GH()||{}).token;
  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){alert('Enter the repo as username/repo-name and paste your token.');return;}
  try{localStorage.setItem('ghcfg',JSON.stringify({repo,token,ro:$('#ghro').checked}));}catch(e){alert('This browser blocked saving the token.');return;}
- $('#ghtok').value='';sync();};
-$('#ghoff').onclick=()=>{if(confirm('Disconnect cloud sync on this device? Your data stays here and in the repo.')){try{localStorage.removeItem('ghcfg');}catch(e){}setGh('Disconnected.');}};
+ $('#ghtok').value='';renderData();sync();};
+$('#ghoff').onclick=()=>{if(confirm('Disconnect cloud sync on this device? Your data stays here and in the repo.')){try{localStorage.removeItem('ghcfg');}catch(e){}setGh('Disconnected.');renderData();}};

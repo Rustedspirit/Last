@@ -1,6 +1,6 @@
 /* core.js: shared helpers, on-device storage (IndexedDB), name matching helpers, sort controls.
    Loaded first; every other file uses these. */
-const APP_VERSION='2.0';
+const APP_VERSION='2.1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'–';

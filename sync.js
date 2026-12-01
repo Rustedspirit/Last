@@ -1,6 +1,7 @@
 /* sync.js: GitHub cloud sync with the PRIVATE data repo (one small file per snapshot, data/YYYY-MM-DD.json).
    The token is kept in this browser only. The public site never contains player data.
    View-only mode (cfg.ro): downloads from the repo, never uploads or deletes. */
+const DEFAULT_REPO='Rustedspirit/Last_data'; // private data repo (the name only, no secrets)
 const GH=()=>{try{return JSON.parse(localStorage.getItem('ghcfg')||'null');}catch(e){return null;}};
 const tombs=()=>{try{return JSON.parse(localStorage.getItem('ghtomb')||'[]');}catch(e){return [];}};
 const setTombs=a=>{try{localStorage.setItem('ghtomb',JSON.stringify(a));}catch(e){}};
@@ -47,3 +48,18 @@ async function sync(){
   setGh(`Synced ${new Date().toLocaleTimeString()} · ${up} uploaded, ${down} downloaded`+(c.ro?' · view only':''),'ok');
  }catch(e){setGh('Sync failed: '+e.message,'err');}
  syncing=false;}
+
+/* ---------- setup links ----------
+   A setup link is the site address plus #setup=<code>. The part after # never leaves the phone
+   (it is not sent to GitHub Pages), and the app removes it from the address bar right away. */
+const b64u=s=>b64e(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=s=>b64d(s.replace(/-/g,'+').replace(/_/g,'/'));
+function makeSetupLink(token,ro){return location.origin+location.pathname+'#setup='+b64u(JSON.stringify({r:GH()?.repo||DEFAULT_REPO,t:token,ro:!!ro}));}
+// takes a full link or just the code; returns true when it connected this device
+function useSetup(text){
+ const m=String(text||'').match(/setup=([\w-]+)/);if(!m)return false;
+ let j;try{j=JSON.parse(unb64u(m[1]));}catch(e){return false;}
+ if(!j||!j.t||!/^[\w.-]+\/[\w.-]+$/.test(j.r||''))return false;
+ try{localStorage.setItem('ghcfg',JSON.stringify({repo:j.r,token:j.t,ro:!!j.ro}));}catch(e){return false;}
+ return true;}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3500);}

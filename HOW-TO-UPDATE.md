@@ -52,10 +52,14 @@ The player data stays in your private repo `Rustedspirit/Last_data`. Each office
 4. Under Permissions, Repository permissions, set **Contents: Read and write**. Leave everything else as it is.
 5. Tap **Generate token**, copy it, and send it to the officer in a private message (never in the alliance chat).
 
+6. In the app: **Data** tab, **Sync settings**, **Make a setup link**. Paste their token, tap **Make link**, then **Copy link**, and send it to them privately. (Leave the token box empty to make a link for your own other devices.)
+
 **The officer, once:**
-1. Open https://rustedspirit.github.io/Last/ and tap Share, then **Add to Home Screen**.
-2. Go to the **Data** tab and enter the repo as `Rustedspirit/Last_data`.
-3. Paste the token, leave **View only** unticked, and tap **Save & sync now**.
+1. Tap the setup link. The app opens and connects to the data by itself ("Cloud sync connected"). The code is removed from the address bar straight away.
+2. Tap Share, then **Add to Home Screen**.
+3. If the Home Screen icon later shows "Not connected" (iPhone keeps Home Screen apps separate from Safari), open the **Data** tab, paste the same link in the box and tap **Connect**.
+
+The setup link contains their token, so it works like a password: only send it privately. To cut someone off, delete their token on GitHub; their link stops working too.
 
 **Things to know when several people can write:**
 - If two people save the same date, the last save wins.
