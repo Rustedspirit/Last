@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#11151c">
+<title>Alliance Tracker</title>
+<!--
+  Alliance Tracker. This page is only the layout. The app lives in separate files:
+    style.css   look and colours
+    core.js     shared helpers, on-device storage, sort controls
+    sync.js     GitHub cloud sync (private data repo)
+    ocr.js      reading the Details screen (reading areas live here)
+    import.js   Import tab: name matching, review, save
+    compare.js  Compare tab
+    players.js  Players tab
+    data.js     Data tab
+    app.js      tabs and start-up
+  To update one part, replace only that file. Each page load fetches fresh copies.
+-->
+<script>
+(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='style.css?v='+Date.now();document.head.appendChild(l);})();
+</script>
+</head><body>
+<header class="top">
+ <div class="brand">
+  <div class="logo" aria-hidden="true">AT</div>
+  <div><div class="title">Alliance Tracker</div><div class="sub" id="subline">Last Z alliance stats</div></div>
+ </div>
+ <button class="syncpill" id="syncpill" title="Sync now"><span class="dot"></span><span id="synctx">Local only</span></button>
+</header>
+<nav class="tabs" role="tablist">
+ <button data-t="compare" class="on">Compare</button>
+ <button data-t="players">Players</button>
+ <button data-t="import">Import</button>
+ <button data-t="data">Data</button>
+</nav>
+<main>
+
+<section id="import">
+ <div class="card">
+  <div class="ch-h"><h2>1. Pick a screen recording, screenshots, or both</h2></div>
+  <p class="mu">Record with the built-in iPhone recorder. Pause 1–2 seconds on each player’s Details screen. Or pick screenshots of that screen, many at once.</p>
+  <div class="row"><input type="file" id="vid" accept="video/*,image/*" multiple></div>
+  <div class="row"><label class="fld">Snapshot date <input type="date" id="date"></label></div>
+  <div class="row"><button class="p" id="go">Process files</button></div>
+  <progress id="prog" value="0" max="1" hidden></progress>
+  <div class="mu" id="stat"></div>
+ </div>
+ <div id="review" hidden>
+  <div class="card"><div class="ch-h"><h2>2. Review</h2><span class="mu" id="sum"></span></div>
+   <p class="mu">Flagged players are listed first. Fix anything wrong, remove duplicates, then save.</p>
+   <div class="row"><button class="p" id="save">Save snapshot</button></div></div>
+  <div id="plist"></div>
+ </div>
+</section>
+
+<section id="compare" class="on">
+ <div class="card">
+  <div class="row"><label class="fld">From <select id="sa"></select></label><label class="fld">To <select id="sb"></select></label></div>
+  <div class="mu" id="cmsg"></div>
+ </div>
+ <div class="kpis" id="ckpi" hidden></div>
+ <div class="card" id="cbox" hidden>
+  <div class="toolbar">
+   <input id="csearch" type="search" placeholder="Search players" autocapitalize="off" autocorrect="off">
+   <div class="seg" id="cview"><button data-v="tot" class="on">Totals</button><button data-v="cat">Categories</button></div>
+  </div>
+  <div id="csort"></div>
+  <div class="tw" id="ctab"></div>
+ </div>
+ <div class="card" id="cextra" hidden></div>
+ <div class="card" id="cteam" hidden></div>
+</section>
+
+<section id="players">
+ <div class="card">
+  <div class="toolbar"><input id="psearch" type="search" placeholder="Search players" autocapitalize="off" autocorrect="off"><span class="mu" id="pcount"></span></div>
+  <div id="psort"></div>
+  <div class="mu small">Change = the player’s last two snapshots. Tap a player for charts, rename or remove.</div>
+ </div>
+ <div class="card tw" id="pl2"></div>
+</section>
+
+<section id="data">
+ <div class="card"><h2>Saved snapshots</h2><div id="snaps" class="mu"></div></div>
+ <div class="card"><h2>Cloud sync (private GitHub repo)</h2>
+  <p class="mu">Each snapshot is saved as a small file in your private data repo. The token stays on this device only and is never put in the public site.</p>
+  <div class="row"><input id="ghrepo" placeholder="username/alliance-data" style="flex:1" autocapitalize="off" autocorrect="off"></div>
+  <div class="row"><input id="ghtok" type="password" style="flex:1" autocomplete="off"></div>
+  <label class="chk"><input type="checkbox" id="ghro"> View only on this device (download, never upload). Use with a read-only token.</label>
+  <div class="row"><button class="p" id="ghsave">Save &amp; sync now</button><button class="g" id="ghoff">Disconnect</button></div>
+  <div class="mu" id="ghstat"></div></div>
+ <div class="card"><h2>Backup</h2>
+  <p class="mu">Browser storage can be cleared by the phone. Export after each import and keep the file somewhere safe.</p>
+  <div class="row"><button class="g" id="exp">Export backup (JSON)</button>
+  <input type="file" id="imp" accept=".json"></div></div>
+ <div class="mu small center" id="ver"></div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+// Loads the app files in order. Date.now() makes the phone fetch the newest copy every time.
+(function(){var v=Date.now();['core','sync','ocr','import','compare','players','data','app'].forEach(function(n){
+ var s=document.createElement('script');s.src=n+'.js?v='+v;s.async=false;
+ s.onerror=function(){document.body.insertAdjacentHTML('afterbegin','<div class="err">Could not load '+n+'.js. Check that it was uploaded next to index.html.</div>');};
+ document.body.appendChild(s);});})();
+</script>
+</body></html>

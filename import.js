@@ -1,0 +1,94 @@
+/* import.js: Import tab. Name matching against the last snapshot, review screen, save. Logic unchanged from version 1. */
+let prevLeft=[];
+function matchAgainst(players,prev){
+ players.forEach(p=>{p.flags=p.flag?[p.flag]:[];delete p.flag;});
+ prevLeft=[];
+ if(prev){
+  const taken=new Set(),m=new Map();
+  players.forEach(p=>{const q=prev.players.find(q=>!taken.has(q)&&norm(q.name)===norm(p.name));if(q&&p.name){taken.add(q);m.set(p,[q,1]);}});
+  players.forEach(p=>{if(m.has(p))return;let best=null,bs=0;
+   prev.players.forEach(q=>{if(taken.has(q))return;const s=sim(p.name,q.name);if(s>bs){bs=s;best=q;}});
+   if(best&&bs>=.6){taken.add(best);m.set(p,[best,bs]);}});
+  players.forEach(p=>{const mm=m.get(p);if(!mm){p.need=true;return;}const [q,s]=mm;
+   if(s<1){p.flags.push(`Name “${p.name}” matched to “${q.name}”`);p.name=q.name;}
+   if(Number.isFinite(p.kills)&&p.kills<q.kills)p.flags.push('Kills went down since last snapshot');
+   if(Number.isFinite(p.power)&&q.power>0&&p.power<q.power*.8)p.flags.push('Power dropped more than 20%');
+   if(q.kills>0&&p.kills>q.kills*2)p.flags.push('Kills more than doubled');});
+  prevLeft=prev.players.filter(q=>!taken.has(q));
+ }
+ const seen={};players.forEach(p=>{const k=norm(p.name);if(k)(seen[k]=seen[k]||[]).push(p);});
+ Object.values(seen).forEach(a=>{if(a.length>1)a.forEach(p=>p.flags.push('Duplicate name'));});
+ return players;}
+
+/* ---------- import UI ---------- */
+let pending=[];
+$('#go').onclick=async()=>{
+ const fs=[...$('#vid').files];if(!fs.length){alert('Pick a video or screenshots first');return;}
+ const date=$('#date').value;if(!date){alert('Pick a date');return;}
+ $('#go').disabled=true;$('#prog').hidden=false;$('#review').hidden=true;
+ try{
+  const out=await processFiles(fs,(p,m)=>{$('#prog').value=p;$('#stat').textContent=m;});let players=out.players;
+  const snaps=await allSnaps();const prev=[...snaps].reverse().find(s=>s.date<date);
+  pending=matchAgainst(players,prev);
+  $('#stat').textContent=`Done: ${pending.length} players read.`+(out.skipped?` ${out.skipped} screen(s) skipped (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`:'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
+  pending.sort((a,b)=>(b.flags.length+(b.need?2:0))-(a.flags.length+(a.need?2:0)));renderReview();
+ }catch(e){$('#stat').textContent='Error: '+e.message;}
+ $('#go').disabled=false;$('#prog').hidden=true;
+};
+const catSum=p=>(p.cats||[]).reduce((a,b)=>a+b,0);
+const aligned=p=>Array.isArray(p.cats)&&p.cats.length===5&&p.cats.every(Number.isFinite)&&Number.isFinite(p.power)&&Number.isFinite(p.kills)&&catSum(p)===p.power;
+function candidates(p){
+ const used=new Set(pending.filter(x=>x!==p&&x.res&&x.res.from).map(x=>x.res.from));
+ return prevLeft.filter(q=>!used.has(q.name)).sort((a,b)=>sim(p.name,b.name)-sim(p.name,a.name)||Math.abs(a.power-p.power)-Math.abs(b.power-p.power));}
+function askHTML(p,i){
+ if(!p.need)return '';
+ if(p.res){const t=p.res==='new'?'New player':`Existing player “${esc(p.res.from)}” (${p.res.mode==='changed'?'changed their name':'name was misread'})`;
+  return `<div class="ask"><span class="pos">✓ ${t}</span> <button class="g" data-undo="${i}">Change</button></div>`;}
+ let h=`<div class="ask"><b>“${esc(p.name||'?')}” is not in the last snapshot. Is this…</b><div class="row"><button class="g" data-new="${i}">A new player</button><button class="g" data-ex="${i}">An existing player</button></div>`;
+ if(p.ex){const c=candidates(p);
+  h+=c.length?`<select data-pick="${i}"><option value="">Which player?</option>${c.map(q=>`<option value="${esc(q.name)}"${p.pick===q.name?' selected':''}>${esc(q.name)} · ${fmt(q.power)} power</option>`).join('')}</select>`:'<div class="mu">Everyone from last time is already matched.</div>';
+  if(p.pick)h+=`<div class="row"><button class="g" data-mode="changed" data-i="${i}">They changed their name</button><button class="g" data-mode="misread" data-i="${i}">I misread, use old name</button></div>`;}
+ return h+'</div>';}
+function renderReview(){
+ const un=pending.filter(p=>p.need&&!p.res).length,fl=pending.filter(p=>p.flags.length).length;
+ $('#sum').textContent=`${pending.length} players · ${un} to identify · ${fl} flagged`;
+ $('#review').hidden=false;
+ $('#plist').innerHTML=pending.map((p,i)=>`<div class="card pl">
+  ${p.img?`<img src="${p.img}" alt="name">`:''}
+  <div style="flex:1;min-width:0"><label>Name</label><input class="n" data-i="${i}" data-f="name" value="${esc(p.name)}">
+  <div class="row"><div><label>Power</label><input class="v" inputmode="numeric" data-i="${i}" data-f="power" value="${Number.isFinite(p.power)?p.power:''}"></div>
+  <div><label>Kills</label><input class="v" inputmode="numeric" data-i="${i}" data-f="kills" value="${Number.isFinite(p.kills)?p.kills:''}"></div></div>
+  <div class="cats">${CATS.map((c,j)=>`<div><label>${c}</label><input class="v" inputmode="numeric" data-i="${i}" data-c="${j}" value="${Number.isFinite((p.cats||[])[j])?p.cats[j]:''}"></div>`).join('')}</div>
+  <div class="${aligned(p)?'pos':'flag'}">${aligned(p)?'✓ All 7 values line up (categories add up to total power)':`⚠ Categories add up to ${fmt(catSum(p))} but total power is ${fmt(p.power)}`}</div>
+  ${p.flags.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}
+  ${askHTML(p,i)}
+  <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('');
+}
+$('#plist').addEventListener('change',e=>{const t=e.target,d=t.dataset;
+ if(d.pick!=null){pending[d.pick].pick=t.value;renderReview();return;}
+ if(d.i==null)return;const p=pending[d.i];
+ if(d.c!=null){p.cats=p.cats||[];p.cats[d.c]=toNum(t.value);renderReview();return;}
+ if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():toNum(t.value);if(d.f==='power')renderReview();});
+$('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const d=bt.dataset;
+ if(d.del!=null)pending.splice(d.del,1);
+ else if(d.new!=null)pending[d.new].res='new';
+ else if(d.ex!=null)pending[d.ex].ex=true;
+ else if(d.undo!=null){const p=pending[d.undo];if(p.orig!=null){p.name=p.orig;p.orig=null;}p.res=null;p.ex=false;p.pick='';}
+ else if(d.mode){const p=pending[d.i];p.res={from:p.pick,mode:d.mode};if(d.mode==='misread'){p.orig=p.name;p.name=p.pick;}}
+ else return;
+ renderReview();});
+$('#save').onclick=async()=>{
+ const date=$('#date').value;
+ if(pending.some(p=>p.need&&!p.res)){alert('For each name marked “not in the last snapshot”, choose new player or existing player.');return;}
+ const bad=pending.filter(p=>!p.name||!aligned(p));
+ if(bad.length){alert(`${bad.length} player(s) are missing a name or their 7 values don’t line up (the 5 categories must add up to total power). Fix or remove them.`);return;}
+ const all=await allSnaps();
+ if(all.some(s=>s.date===date)&&!confirm(`A snapshot for ${date} already exists. Replace it?`))return;
+ // players who changed their name: carry their history over to the new name
+ const ren=pending.filter(p=>p.res&&p.res.mode==='changed');
+ for(const s of all){if(s.date===date)continue;let c=false;
+  s.players.forEach(q=>{const r=ren.find(p=>norm(p.res.from)===norm(q.name));if(r){q.name=r.name;c=true;}});if(c)await putSnap(s);}
+ await putSnap({date,players:pending.map(({name,img,power,kills,cats})=>({name,img,power,kills,cats}))});
+ resetSel=true;window.dispatchEvent(new Event("datachanged"));
+ $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in the Data tab.`;pending=[];
+};
