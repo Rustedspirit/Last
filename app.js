@@ -18,4 +18,5 @@ window.addEventListener('datachanged',()=>{subline();const t=curTab();if(t==='co
  // open the dashboard; with no data yet, start on Import
  showTab(s.length?'compare':'import');
  setGh(GH()?'Connected.':'Not connected.');
+ checkLock();
  if(GH())sync();})();

@@ -29,4 +29,16 @@ $('#ghsave').onclick=()=>{
  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){alert('Enter the repo as username/repo-name and paste your token.');return;}
  try{localStorage.setItem('ghcfg',JSON.stringify({repo,token,ro:$('#ghro').checked}));}catch(e){alert('This browser blocked saving the token.');return;}
  $('#ghtok').value='';renderData();sync();};
-$('#ghoff').onclick=()=>{if(confirm('Disconnect cloud sync on this device? Your data stays here and in the repo.')){try{localStorage.removeItem('ghcfg');}catch(e){}setGh('Disconnected.');renderData();}};
+$('#ghoff').onclick=()=>{if(confirm('Disconnect cloud sync on this device? Your data stays here and in the repo.')){try{localStorage.removeItem('ghcfg');}catch(e){}setGh('Disconnected.');renderData();checkLock();}};
+$('#pwmake').onclick=async()=>{
+ const t=$('#pwtok').value.trim(),a=$('#pw1').value,b=$('#pw2').value,m=$('#pwmsg');
+ if(!t){m.textContent='Paste the alliance token first.';return;}
+ if(t===(GH()||{}).token&&!(GH()||{}).pw){m.textContent='Use a separate alliance token, not your own.';return;}
+ if(a.length<10){m.textContent='Use a password of at least 10 characters.';return;}
+ if(a!==b){m.textContent='The two passwords do not match.';return;}
+ m.textContent='Creating…';
+ const u=await makeUnlock(t,a,$('#ghrepo').value.trim()||DEFAULT_REPO);
+ const blob=new Blob([JSON.stringify(u)],{type:'application/json'}),l=document.createElement('a');
+ l.href=URL.createObjectURL(blob);l.download='unlock.json';l.click();
+ $('#pwtok').value=$('#pw1').value=$('#pw2').value='';
+ m.textContent='unlock.json downloaded. Upload it to the public repo (Rustedspirit/Last) next to index.html. Share the password, never the file contents.';};

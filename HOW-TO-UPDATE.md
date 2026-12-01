@@ -42,28 +42,19 @@ If a file is missing, the app shows a red line at the top saying which one.
   - Both lists have a search box and rank numbers.
 - **Cloud sync:** new **View only on this device** option. With a read-only token, a device downloads the data from the private repo but never uploads or deletes. Synced data refreshes the open screen automatically.
 
-## Giving officers access to the data
-The player data stays in your private repo `Rustedspirit/Last_data`. Each officer gets their own token, so you can change or remove one person's access without affecting anyone else. For now officers get **read and write** access, so they can import and save snapshots too.
+## Sharing the data with an alliance password
+Others unlock the private data by typing one password. Your own token is never shared.
 
-**You (repo owner), once per officer:**
-1. In Safari (Request Desktop Website) open **github.com/settings/personal-access-tokens/new**.
-2. Name it after the officer (for example `officer Alex`) and pick an expiry (90 days is a good default).
-3. Under Repository access choose **Only select repositories** and pick `Last_data`.
-4. Under Permissions, Repository permissions, set **Contents: Read and write**. Leave everything else as it is.
-5. Tap **Generate token**, copy it, and send it to the officer in a private message (never in the alliance chat).
+**You, once:**
+1. Make a separate token for the alliance: in Safari (Request Desktop Website) open **github.com/settings/personal-access-tokens/new**, name it `alliance app`, pick an expiry, **Only select repositories** → `Last_data`, **Contents: Read and write**. Generate and copy it.
+2. In the app: **Data** tab → **Sync settings** → **Alliance password**. Paste the alliance token, type a password of at least 10 characters twice, tap **Create unlock.json**.
+3. Save the downloaded `unlock.json` to Files, then upload it to the public repo `Rustedspirit/Last` (Add file → Upload files → Commit changes), next to index.html.
 
-6. In the app: **Data** tab, **Sync settings**, **Make a setup link**. Paste their token, tap **Make link**, then **Copy link**, and send it to them privately. (Leave the token box empty to make a link for your own other devices.)
+**Everyone else:** open https://rustedspirit.github.io/Last/, type the alliance password in the box at the top, tap **Unlock**. From then on that device syncs by itself. (A Home Screen icon may ask once more, because iPhone keeps it separate from Safari.)
 
-**The officer, once:**
-1. Tap the setup link. The app opens and connects to the data by itself ("Cloud sync connected"). The code is removed from the address bar straight away.
-2. Tap Share, then **Add to Home Screen**.
-3. If the Home Screen icon later shows "Not connected" (iPhone keeps Home Screen apps separate from Safari), open the **Data** tab, paste the same link in the box and tap **Connect**.
+**To lock people out:** delete the `alliance app` token on GitHub (everyone stops syncing at once), then repeat the 3 steps with a new token and a new password, and share the new password only with the people who should keep access.
 
-The setup link contains their token, so it works like a password: only send it privately. To cut someone off, delete their token on GitHub; their link stops working too.
-
-**Things to know when several people can write:**
-- If two people save the same date, the last save wins.
-- Deleting a snapshot or removing a player on one device deletes it for everyone at the next sync.
-- Export a backup (Data tab) now and then, so a mistake can be undone.
-
-**To make someone view-only later:** delete their token (github.com/settings/personal-access-tokens, open it, **Delete**), make a new one with **Contents: Read-only**, and ask them to paste it and tick **View only**. Their token also stops working on its expiry date.
+**Good to know**
+- Without the password, `unlock.json` is unreadable. Use a password that is hard to guess, since anyone with the site link can try.
+- Everyone with the password can add, change and delete snapshots. If two people save the same date, the last save wins. Export a backup now and then.
+- The older options still work: setup links (Sync settings → Make a setup link) and per-person tokens.

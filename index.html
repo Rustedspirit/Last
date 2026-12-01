@@ -36,6 +36,10 @@
  <button data-t="data">Data</button>
 </nav>
 <main>
+<div class="card lock" id="lockcard" hidden><h2>🔒 Alliance data is locked</h2>
+ <p class="mu">Enter the alliance password once. After that this device syncs by itself.</p>
+ <div class="row"><input id="lockpw" type="password" placeholder="Alliance password" style="flex:1" autocomplete="current-password"><button class="p" id="lockgo">Unlock</button></div>
+ <div class="mu" id="lockmsg"></div></div>
 
 <section id="import">
  <div class="card">
@@ -97,6 +101,13 @@
    <div class="row"><input id="ghtok" type="password" style="flex:1" autocomplete="off"></div>
    <label class="chk"><input type="checkbox" id="ghro"> View only on this device (download, never upload). Use with a read-only token.</label>
    <div class="row"><button class="p" id="ghsave">Save &amp; sync now</button><button class="g danger" id="ghoff">Disconnect</button></div>
+   <div class="sep"></div>
+   <h2>Alliance password</h2>
+   <p class="mu">Lets others unlock the data by typing a password, so nobody needs your token. First make a separate token just for the alliance (Contents: Read and write, only Last_data). Paste it here with a password of at least 10 characters, tap Create, then upload the downloaded <b>unlock.json</b> to the public repo next to index.html.</p>
+   <div class="row"><input id="pwtok" type="password" placeholder="Alliance token (not your own)" style="flex:1" autocomplete="off"></div>
+   <div class="row"><input id="pw1" type="password" placeholder="Alliance password" style="flex:1" autocomplete="new-password"><input id="pw2" type="password" placeholder="Repeat password" style="flex:1" autocomplete="new-password"></div>
+   <div class="row"><button class="g" id="pwmake">Create unlock.json</button></div>
+   <div class="mu" id="pwmsg"></div>
    <div class="sep"></div>
    <h2>Make a setup link</h2>
    <p class="mu">Connects another device, or an officer, in one tap. Paste a token made for that person, or leave it empty to use this device's token (for your own other devices). The link works like a password: send it privately.</p>

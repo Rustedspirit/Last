@@ -63,3 +63,31 @@ function useSetup(text){
  try{localStorage.setItem('ghcfg',JSON.stringify({repo:j.r,token:j.t,ro:!!j.ro}));}catch(e){return false;}
  return true;}
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3500);}
+
+/* ---------- alliance password ----------
+   unlock.json (in the public repo) holds the alliance token encrypted with the alliance password
+   (PBKDF2 600,000 rounds + AES-GCM). Without the password it is unreadable. */
+const PW_ITER=600000;
+const toB=u=>btoa(String.fromCharCode(...u)),fromB=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function pwKey(pw,salt,iter){const b=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function makeUnlock(token,pw,repo){
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await pwKey(pw,salt,PW_ITER),new TextEncoder().encode(JSON.stringify({r:repo,t:token}))));
+ return {v:1,iter:PW_ITER,salt:toB(salt),iv:toB(iv),ct:toB(ct)};}
+async function getUnlock(){try{const r=await fetch('unlock.json?v='+Date.now(),{cache:'no-store'});return r.ok?await r.json():null;}catch(e){return null;}}
+// returns true when the password opened it and this device is now connected
+async function tryUnlock(u,pw){
+ try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB(u.iv)},await pwKey(pw,fromB(u.salt),u.iter||PW_ITER),fromB(u.ct));
+  const j=JSON.parse(new TextDecoder().decode(pt));
+  localStorage.setItem('ghcfg',JSON.stringify({repo:j.r,token:j.t,ro:false,pw:true}));return true;}
+ catch(e){return false;}}
+// on start: not connected but the site has an unlock.json → show the password box
+async function checkLock(){
+ if(GH()){$('#lockcard').hidden=true;return;}
+ const u=await getUnlock();$('#lockcard').hidden=!u;if(!u)return;
+ const go=async()=>{const pw=$('#lockpw').value;if(!pw)return;$('#lockgo').disabled=true;$('#lockmsg').textContent='Unlocking…';
+  if(await tryUnlock(u,pw)){$('#lockcard').hidden=true;$('#lockpw').value='';toast('Unlocked. This device now syncs by itself.');sync();}
+  else $('#lockmsg').textContent='Wrong password.';
+  $('#lockgo').disabled=false;};
+ $('#lockgo').onclick=go;$('#lockpw').onkeydown=e=>{if(e.key==='Enter')go();};}
