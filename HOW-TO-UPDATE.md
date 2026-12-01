@@ -42,22 +42,24 @@ If a file is missing, the app shows a red line at the top saying which one.
   - Both lists have a search box and rank numbers.
 - **Cloud sync:** new **View only on this device** option. With a read-only token, a device downloads the data from the private repo but never uploads or deletes. Synced data refreshes the open screen automatically.
 
-## Giving officers view-only access
-The player data stays in your private repo. Each officer gets their own read-only token, so you can switch off one person without affecting anyone else.
+## Giving officers access to the data
+The player data stays in your private repo `Rustedspirit/Last_data`. Each officer gets their own token, so you can change or remove one person's access without affecting anyone else. For now officers get **read and write** access, so they can import and save snapshots too.
 
 **You (repo owner), once per officer:**
 1. In Safari (Request Desktop Website) open **github.com/settings/personal-access-tokens/new**.
-2. Name it after the officer (for example `view-only Alex`) and pick an expiry (90 days is a good default).
-3. Under Repository access choose **Only select repositories** and pick the data repo (for example `alliance-data`).
-4. Under Permissions, Repository permissions, set **Contents: Read-only**. Leave everything else as it is.
+2. Name it after the officer (for example `officer Alex`) and pick an expiry (90 days is a good default).
+3. Under Repository access choose **Only select repositories** and pick `Last_data`.
+4. Under Permissions, Repository permissions, set **Contents: Read and write**. Leave everything else as it is.
 5. Tap **Generate token**, copy it, and send it to the officer in a private message (never in the alliance chat).
 
 **The officer, once:**
-1. Open the app link and tap Share, then **Add to Home Screen**.
-2. Go to the **Data** tab and enter the repo as `username/alliance-data`.
-3. Paste the token, tick **View only on this device**, and tap **Save & sync now**.
-4. The dashboard fills in. It syncs again each time the app opens, or when they tap the sync button in the top corner.
+1. Open https://rustedspirit.github.io/Last/ and tap Share, then **Add to Home Screen**.
+2. Go to the **Data** tab and enter the repo as `Rustedspirit/Last_data`.
+3. Paste the token, leave **View only** unticked, and tap **Save & sync now**.
 
-**To remove someone's access:** go to github.com/settings/personal-access-tokens, open their token, and tap **Delete**. It expires on its own at the end date too.
+**Things to know when several people can write:**
+- If two people save the same date, the last save wins.
+- Deleting a snapshot or removing a player on one device deletes it for everyone at the next sync.
+- Export a backup (Data tab) now and then, so a mistake can be undone.
 
-A read-only token cannot change or delete anything in the repo, even if View only is not ticked. If an officer forgets the tick, the app shows an error when it tries to upload, and nothing in the repo changes.
+**To make someone view-only later:** delete their token (github.com/settings/personal-access-tokens, open it, **Delete**), make a new one with **Contents: Read-only**, and ask them to paste it and tick **View only**. Their token also stops working on its expiry date.
