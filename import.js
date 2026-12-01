@@ -1,7 +1,7 @@
-/* import.js: Import tab. Name matching against the last snapshot, review screen, save. Logic unchanged from version 1. */
+/* import.js: Import tab. Name matching against the last snapshot, review screen, save. Players read from the Ranking screen (src:'rank') have no categories, so they need a name and power and/or kills. */
 let prevLeft=[];
 function matchAgainst(players,prev){
- players.forEach(p=>{p.flags=p.flag?[p.flag]:[];delete p.flag;});
+ players.forEach(p=>{p.flags=Array.isArray(p.flag)?p.flag:p.flag?[p.flag]:[];delete p.flag;});
  prevLeft=[];
  if(prev){
   const taken=new Set(),m=new Map();
@@ -36,10 +36,13 @@ $('#go').onclick=async()=>{
  $('#go').disabled=false;$('#prog').hidden=true;
 };
 const catSum=p=>(p.cats||[]).reduce((a,b)=>a+b,0);
+// ranking rows: only power and/or kills, nothing to cross-check
+const fromRank=p=>p.src==='rank'&&!(Array.isArray(p.cats)&&p.cats.some(Number.isFinite));
+const valid=p=>fromRank(p)?(Number.isFinite(p.power)||Number.isFinite(p.kills)):aligned(p);
 const aligned=p=>Array.isArray(p.cats)&&p.cats.length===5&&p.cats.every(Number.isFinite)&&Number.isFinite(p.power)&&Number.isFinite(p.kills)&&catSum(p)===p.power;
 function candidates(p){
  const used=new Set(pending.filter(x=>x!==p&&x.res&&x.res.from).map(x=>x.res.from));
- return prevLeft.filter(q=>!used.has(q.name)).sort((a,b)=>sim(p.name,b.name)-sim(p.name,a.name)||Math.abs(a.power-p.power)-Math.abs(b.power-p.power));}
+ return prevLeft.filter(q=>!used.has(q.name)).sort((a,b)=>sim(p.name,b.name)-sim(p.name,a.name)||(Math.abs(a.power-p.power)-Math.abs(b.power-p.power)||0));}
 function askHTML(p,i){
  if(!p.need)return '';
  if(p.res){const t=p.res==='new'?'New player':`Existing player “${esc(p.res.from)}” (${p.res.mode==='changed'?'changed their name':'name was misread'})`;
@@ -58,8 +61,9 @@ function renderReview(){
   <div style="flex:1;min-width:0"><label>Name</label><input class="n" data-i="${i}" data-f="name" value="${esc(p.name)}">
   <div class="row"><div><label>Power</label><input class="v" inputmode="numeric" data-i="${i}" data-f="power" value="${Number.isFinite(p.power)?p.power:''}"></div>
   <div><label>Kills</label><input class="v" inputmode="numeric" data-i="${i}" data-f="kills" value="${Number.isFinite(p.kills)?p.kills:''}"></div></div>
-  <div class="cats">${CATS.map((c,j)=>`<div><label>${c}</label><input class="v" inputmode="numeric" data-i="${i}" data-c="${j}" value="${Number.isFinite((p.cats||[])[j])?p.cats[j]:''}"></div>`).join('')}</div>
-  <div class="${aligned(p)?'pos':'flag'}">${aligned(p)?'✓ All 7 values line up (categories add up to total power)':`⚠ Categories add up to ${fmt(catSum(p))} but total power is ${fmt(p.power)}`}</div>
+  ${fromRank(p)?`<div class="mu">From the Ranking screen: only ${[Number.isFinite(p.power)&&'power',Number.isFinite(p.kills)&&'kills'].filter(Boolean).join(' and ')||'a name'} read. These numbers have no built-in check, so compare them with the screenshot.</div>`:`<div class="cats">${CATS.map((c,j)=>`<div><label>${c}</label><input class="v" inputmode="numeric" data-i="${i}" data-c="${j}" value="${Number.isFinite((p.cats||[])[j])?p.cats[j]:''}"></div>`).join('')}</div>
+  <div class="${aligned(p)?'pos':'flag'}">${aligned(p)?'✓ All 7 values line up (categories add up to total power)':`⚠ Categories add up to ${fmt(catSum(p))} but total power is ${fmt(p.power)}`}</div>`}
+  ${fromRank(p)&&!valid(p)?'<div class="flag">⚠ Enter power or kills</div>':''}
   ${p.flags.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}
   ${askHTML(p,i)}
   <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('');
@@ -68,7 +72,7 @@ $('#plist').addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.pick!=null){pending[d.pick].pick=t.value;renderReview();return;}
  if(d.i==null)return;const p=pending[d.i];
  if(d.c!=null){p.cats=p.cats||[];p.cats[d.c]=toNum(t.value);renderReview();return;}
- if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():toNum(t.value);if(d.f==='power')renderReview();});
+ if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():toNum(t.value);if(d.f!=='name')renderReview();});
 $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const d=bt.dataset;
  if(d.del!=null)pending.splice(d.del,1);
  else if(d.new!=null)pending[d.new].res='new';
@@ -80,15 +84,26 @@ $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(
 $('#save').onclick=async()=>{
  const date=$('#date').value;
  if(pending.some(p=>p.need&&!p.res)){alert('For each name marked “not in the last snapshot”, choose new player or existing player.');return;}
- const bad=pending.filter(p=>!p.name||!aligned(p));
- if(bad.length){alert(`${bad.length} player(s) are missing a name or their 7 values don’t line up (the 5 categories must add up to total power). Fix or remove them.`);return;}
- const all=await allSnaps();
- if(all.some(s=>s.date===date)&&!confirm(`A snapshot for ${date} already exists. Replace it?`))return;
+ const bad=pending.filter(p=>!p.name||!valid(p));
+ if(bad.length){alert(`${bad.length} player(s) are missing a name, or their values don’t line up (the 5 categories must add up to total power; ranking players need power or kills). Fix or remove them.`);return;}
+ const all=await allSnaps(),old=all.find(s=>s.date===date);
+ if(old&&!confirm(`A snapshot for ${date} already exists. Add these players to it? Players already in it get the new numbers; everyone else is kept.`))return;
  // players who changed their name: carry their history over to the new name
  const ren=pending.filter(p=>p.res&&p.res.mode==='changed');
  for(const s of all){if(s.date===date)continue;let c=false;
   s.players.forEach(q=>{const r=ren.find(p=>norm(p.res.from)===norm(q.name));if(r){q.name=r.name;c=true;}});if(c)await putSnap(s);}
- await putSnap({date,players:pending.map(({name,img,power,kills,cats})=>({name,img,power,kills,cats}))});
+ const fresh=pending.map(({name,img,power,kills,cats})=>({name,img,power,kills,cats:Array.isArray(cats)&&cats.some(Number.isFinite)?cats:null}));
+ await putSnap({date,players:old?mergeInto(old.players,fresh):fresh});
  resetSel=true;window.dispatchEvent(new Event("datachanged"));
  $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in the Data tab.`;pending=[];
 };
+
+// adds newly read players to an existing snapshot of the same date
+function mergeInto(oldP,fresh){
+ const out=oldP.map(p=>({...p}));
+ fresh.forEach(n=>{const q=out.find(p=>norm(p.name)===norm(n.name));
+  if(!q){out.push(n);return;}
+  if(Number.isFinite(n.power))q.power=n.power;if(Number.isFinite(n.kills))q.kills=n.kills;
+  if(n.cats)q.cats=n.cats;else if(q.cats&&q.cats.reduce((a,b)=>a+b,0)!==q.power)q.cats=null; // old categories no longer add up
+  if(n.img&&!q.img)q.img=n.img;});
+ return out;}

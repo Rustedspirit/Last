@@ -11,9 +11,12 @@ async function renderPlayers(){
  if(!SN.length){$('#pl2').innerHTML='<div class="mu center" style="padding:14px">No data yet. Import a recording first.</div>';$('#pcount').textContent='';return;}
  const last=SN[SN.length-1],hist=new Map();
  SN.forEach(s=>s.players.forEach(p=>{const k=norm(p.name);(hist.get(k)||hist.set(k,[]).get(k)).push({...p,date:s.date});}));
- pRows=[...hist.entries()].map(([k,h])=>{const p=h[h.length-1],q=h[h.length-2];
-  return {key:k,name:p.name,power:p.power,kills:p.kills,inLast:p.date===last.date,date:p.date,
-   dp:q?p.power-q.power:NaN,dk:q?p.kills-q.kills:NaN,pp:q?pct(p.power-q.power,q.power):NaN,since:q&&q.date};});
+ // latest value and change for each number, skipping snapshots where it was not read (ranking screens give only one)
+ const two=(h,k)=>h.filter(x=>Number.isFinite(x[k])).slice(-2);
+ pRows=[...hist.entries()].map(([k,h])=>{const p=h[h.length-1],P=two(h,'power'),K=two(h,'kills');
+  const dp=P.length>1?P[1].power-P[0].power:NaN;
+  return {key:k,name:p.name,power:P.length?P[P.length-1].power:NaN,kills:K.length?K[K.length-1].kills:NaN,inLast:p.date===last.date,date:p.date,
+   dp,dk:K.length>1?K[1].kills-K[0].kills:NaN,pp:P.length>1?pct(dp,P[0].power):NaN,since:P.length>1?P[0].date:K.length>1?K[0].date:null};});
  $('#pcount').textContent=`${pRows.filter(p=>p.inLast).length} in latest (${last.date})`;
  drawPlayers();}
 

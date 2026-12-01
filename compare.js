@@ -25,14 +25,14 @@ async function renderCompare(){
  B.players.forEach(p=>{const q=ma.get(norm(p.name));
   if(!q){added.push(p);return;}used.add(norm(p.name));
   const r={name:p.name,power:p.power,kills:p.kills,dp:p.power-q.power,dk:p.kills-q.kills};
-  r.pp=pct(r.dp,q.power);CATS.forEach((_,i)=>r['c'+i]=(p.cats[i]??NaN)-(q.cats[i]??NaN));
+  r.pp=pct(r.dp,q.power);CATS.forEach((_,i)=>r['c'+i]=((p.cats||[])[i]??NaN)-((q.cats||[])[i]??NaN));
   r.now=p.cats;cmp.push(r);});
  const missing=A.players.filter(p=>!used.has(norm(p.name)));
  $('#cmsg').textContent=`${cmp.length} players compared · ${added.length} new · ${missing.length} missing.`+note;
  // KPI tiles
  const sum=k=>cmp.reduce((a,p)=>a+(Number.isFinite(p[k])?p[k]:0),0);
- const basePow=cmp.reduce((a,p)=>a+(p.power-p.dp),0);
- const top=k=>cmp.reduce((b,p)=>!b||p[k]>b[k]?p:b,null);
+ const basePow=cmp.reduce((a,p)=>a+(Number.isFinite(p.dp)?p.power-p.dp:0),0);
+ const top=k=>cmp.reduce((b,p)=>Number.isFinite(p[k])&&(!b||p[k]>b[k])?p:b,null);
  const tk=top('dk'),tp=top('dp');
  $('#ckpi').hidden=false;
  $('#ckpi').innerHTML=[
@@ -92,6 +92,6 @@ function lineChart(title,pts){
  <path d="${area}" fill="var(--ac)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round"/>
  ${pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" fill="var(--card)" stroke="var(--ac)" stroke-width="2"><title>${p.d}: ${fmt(p.v)}</title></circle>`).join('')}
  <text x="${L}" y="${H-4}" font-size="10" fill="var(--mu)">${f.d}</text><text x="${W-R}" y="${H-4}" font-size="10" text-anchor="end" fill="var(--mu)">${l.d}</text></svg></div>`;}
-const pSeries=(n,k)=>SN.map(s=>{const q=s.players.find(p=>norm(p.name)===norm(n));return q?{d:s.date,v:q[k]}:null;}).filter(Boolean);
-const tSeries=k=>SN.map(s=>({d:s.date,v:s.players.reduce((a,p)=>a+p[k],0)}));
+const pSeries=(n,k)=>SN.map(s=>{const q=s.players.find(p=>norm(p.name)===norm(n));return q&&Number.isFinite(q[k])?{d:s.date,v:q[k]}:null;}).filter(Boolean);
+const tSeries=k=>SN.map(s=>({d:s.date,v:s.players.reduce((a,p)=>a+(Number.isFinite(p[k])?p[k]:0),0)}));
 const playerCharts=n=>lineChart('Power',pSeries(n,'power'))+lineChart('Kills',pSeries(n,'kills'));

@@ -1,7 +1,7 @@
 # Alliance Tracker 2.0: how to install and update from an iPhone
 
 ## What changed
-The app is now 10 small files instead of one big `index.html`. All of them sit **next to each other in the top level** of your public repo (no folders, which keeps uploading from an iPhone easy).
+The app is now 11 small files instead of one big `index.html`. All of them sit **next to each other in the top level** of your public repo (no folders, which keeps uploading from an iPhone easy).
 
 | File | What it holds | How often it changes |
 |---|---|---|
@@ -10,6 +10,7 @@ The app is now 10 small files instead of one big `index.html`. All of them sit *
 | `core.js` | Shared helpers, storage, sort controls | Rarely |
 | `sync.js` | Cloud sync with the private data repo | Rarely |
 | `ocr.js` | Reading the Details screen (reading areas) | When OCR needs tuning |
+| `rank.js` | Reading the Ranking screen (Power / Kills tabs) | When OCR needs tuning |
 | `import.js` | Import tab and review | Sometimes |
 | `compare.js` | Compare tab and charts | Sometimes |
 | `players.js` | Players tab | Sometimes |
@@ -19,9 +20,9 @@ The app is now 10 small files instead of one big `index.html`. All of them sit *
 Your saved snapshots and sync settings are kept: they live in the browser for your site's address, and the address does not change.
 
 ## First install (one time)
-1. Save all 10 files to the **Files** app on the iPhone (for example in a folder called `Alliance Tracker`).
+1. Save all 11 files to the **Files** app on the iPhone (for example in a folder called `Alliance Tracker`).
 2. In Safari open your public repo on github.com (signed in).
-3. Tap **Add file**, then **Upload files**, then **choose your files**. Pick all 10 files (tap **Select** in the Files picker to choose several).
+3. Tap **Add file**, then **Upload files**, then **choose your files**. Pick all 11 files (tap **Select** in the Files picker to choose several).
 4. Scroll down, tap **Commit changes**. The new `index.html` replaces the old one.
 5. Wait 1 to 2 minutes, then open the app from the Home Screen.
 
@@ -58,3 +59,10 @@ Others unlock the private data by typing one password. Your own token is never s
 - Without the password, `unlock.json` is unreadable. Use a password that is hard to guess, since anyone with the site link can try.
 - Everyone with the password can add, change and delete snapshots. If two people save the same date, the last save wins. Export a backup now and then.
 - The older options still work: setup links (Sync settings → Make a setup link) and per-person tokens.
+
+## Ranking screenshots (version 2.3)
+Import also reads the alliance **Ranking** screen, on the **Power** tab and the **Kills** tab (Contribution is ignored).
+- Screenshots, or a recording that scrolls slowly down each tab. Only whole rows are read; your own green row at the bottom is included.
+- Each row gives a name and one number. A player seen on both tabs gets both power and kills; categories stay empty.
+- There is no built-in check like on the Details screen, so a row is flagged when it was read differently in different frames, when the number format looks wrong, or when it is out of order in the list. Names can misread too (for example "ĐMøss"); after the first snapshot, close names are matched to known players automatically.
+- If a snapshot for that date already exists, saving now **adds** the players to it (matching players get the new numbers, everyone else is kept). To replace a snapshot instead, delete it in the Data tab first.
