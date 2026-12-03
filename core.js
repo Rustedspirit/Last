@@ -1,6 +1,6 @@
 /* core.js: shared helpers, on-device storage (IndexedDB), name matching helpers, sort controls.
    Loaded first; every other file uses these. */
-const APP_VERSION='2.3';
+const APP_VERSION='1.0';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'–';
@@ -22,8 +22,11 @@ function db(){return _db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('a
 async function tx(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('snaps',mode);const o=fn(t.objectStore('snaps'));
  t.oncomplete=()=>res(o&&o.result);t.onerror=()=>rej(t.error);});}
 const allSnaps=async()=>((await tx('readonly',s=>s.getAll()))||[]).sort((a,b)=>a.date<b.date?-1:1);
-const putSnap=(x,clean)=>{if(!clean){x.dirty=true;queueSync();}return tx('readwrite',s=>s.put(x));};
-const delSnap=d=>{if(GH()&&!GH().ro){setTombs([...tombs().filter(t=>t.date!==d),{date:d}]);queueSync();}return tx('readwrite',s=>s.delete(d));};
+// every change made on this device is signed with the officer's name (see who() in sync.js)
+const putSnap=(x,clean,what)=>{if(!clean){x.dirty=true;
+  x.log=[...(x.log||[]),{by:who(true)||'?',at:new Date().toISOString(),what:what||'Edited'}].slice(-30);queueSync();}
+ return tx('readwrite',s=>s.put(x));};
+const delSnap=d=>{if(GH()&&!GH().ro){setTombs([...tombs().filter(t=>t.date!==d),{date:d,by:who(true)||'?'}]);queueSync();}return tx('readwrite',s=>s.delete(d));};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
 
 /* ---------- name helpers ---------- */

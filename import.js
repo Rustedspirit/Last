@@ -91,9 +91,9 @@ $('#save').onclick=async()=>{
  // players who changed their name: carry their history over to the new name
  const ren=pending.filter(p=>p.res&&p.res.mode==='changed');
  for(const s of all){if(s.date===date)continue;let c=false;
-  s.players.forEach(q=>{const r=ren.find(p=>norm(p.res.from)===norm(q.name));if(r){q.name=r.name;c=true;}});if(c)await putSnap(s);}
+  s.players.forEach(q=>{const r=ren.find(p=>norm(p.res.from)===norm(q.name));if(r){q.name=r.name;c=true;}});if(c)await putSnap(s,false,'Renamed '+ren.map(p=>`${p.res.from} → ${p.name}`).join(', '));}
  const fresh=pending.map(({name,img,power,kills,cats})=>({name,img,power,kills,cats:Array.isArray(cats)&&cats.some(Number.isFinite)?cats:null}));
- await putSnap({date,players:old?mergeInto(old.players,fresh):fresh});
+ await putSnap({date,players:old?mergeInto(old.players,fresh):fresh,log:old?old.log:[]},false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
  resetSel=true;window.dispatchEvent(new Event("datachanged"));
  $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in the Data tab.`;pending=[];
 };

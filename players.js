@@ -41,10 +41,10 @@ $('#pl2').addEventListener('click',async e=>{
  if(!b)return;
  if(b.dataset.rm){const k=b.dataset.rm;
   if(!confirm(`Remove “${nameOf(k)}” from all saved snapshots? Their history will be erased.`))return;
-  for(const s of SN){const n=s.players.filter(p=>norm(p.name)!==k);if(n.length===s.players.length)continue;n.length?await putSnap({...s,players:n}):await delSnap(s.date);}
+  for(const s of SN){const n=s.players.filter(p=>norm(p.name)!==k);if(n.length===s.players.length)continue;n.length?await putSnap({...s,players:n},false,`Removed player ${nameOf(k)}`):await delSnap(s.date);}
   openP.delete(k);resetSel=true;renderPlayers();}
  else if(b.dataset.ren){const k=b.dataset.ren,old=nameOf(k),nn=(prompt('New name',old)||'').trim();
   if(!nn||nn===old)return;
   if(norm(nn)!==k&&SN.some(s=>s.players.some(p=>norm(p.name)===norm(nn)))){alert('Another player already has that name.');return;}
-  for(const s of SN){let c=false;s.players.forEach(p=>{if(norm(p.name)===k){p.name=nn;c=true;}});if(c)await putSnap(s);}
+  for(const s of SN){let c=false;s.players.forEach(p=>{if(norm(p.name)===k){p.name=nn;c=true;}});if(c)await putSnap(s,false,`Renamed ${old} → ${nn}`);}
   openP.delete(k);openP.add(norm(nn));resetSel=true;renderPlayers();}});
