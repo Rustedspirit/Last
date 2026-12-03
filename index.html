@@ -9,7 +9,7 @@
   Alliance Tracker. This page is only the layout. The app lives in separate files:
     style.css   look and colours
     core.js     shared helpers, on-device storage, sort controls
-    sync.js     GitHub cloud sync (private data repo)
+    sync.js     GitHub cloud sync (private data repo) and the public view
     ocr.js      reading the Details screen (reading areas live here)
     rank.js     reading the Ranking screen (Power / Kills tabs)
     import.js   Import tab: name matching, review, save
@@ -37,10 +37,10 @@
  <button data-t="data">Data</button>
 </nav>
 <main>
-<div class="card lock" id="lockcard" hidden><h2>🔒 Alliance data is locked</h2>
- <p class="mu">Enter the alliance password once. After that this device syncs by itself.</p>
- <div class="row"><input id="lockpw" type="password" placeholder="Alliance password" style="flex:1" autocomplete="current-password"><button class="p" id="lockgo">Unlock</button></div>
- <div class="mu" id="lockmsg"></div></div>
+<details class="card lock" id="lockcard" hidden><summary>🔒 Officer login (to upload or change data)</summary>
+ <p class="mu">Anyone can view and compare. To upload or change data, enter the alliance password once. After that this device syncs by itself.</p>
+ <div class="row"><input id="lockpw" type="password" placeholder="Alliance password" style="flex:1" autocomplete="current-password"><button class="p" id="lockgo">Log in</button></div>
+ <div class="mu" id="lockmsg"></div></details>
 
 <section id="import">
  <div class="card">

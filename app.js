@@ -1,5 +1,6 @@
 /* app.js: tabs and start-up. Loaded last. */
 function showTab(t){
+ if(t==='import'&&!canEdit())t='compare'; // viewers have no Import tab
  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));
  if(t==='compare')initCompare();if(t==='players')renderPlayers();if(t==='data')renderData();}
@@ -19,4 +20,4 @@ window.addEventListener('datachanged',()=>{subline();const t=curTab();if(t==='co
  showTab(s.length?'compare':'import');
  setGh(GH()?'Connected.':'Not connected.');
  checkLock();
- if(GH())sync();})();
+ if(GH())sync();else loadPublic();})();
