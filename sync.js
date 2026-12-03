@@ -6,6 +6,11 @@
 const DEFAULT_REPO='Rustedspirit/Last_data'; // private data repo (the name only, no secrets)
 const PUB_REPO='Rustedspirit/Last',PUB_FILE='public.json'; // public site repo; holds the read-only copy
 const canEdit=()=>{const c=GH();return !!(c&&!c.ro);};
+// the officer's name, saved on this device and put on every change they make. ask=true asks once if missing.
+function who(ask){const c=GH();if(!c)return '';
+ if(!c.who&&ask){const n=(prompt('Your name? It is shown on every change you make.')||'').trim().slice(0,30);if(n)setWho(n);return n;}
+ return c.who||'';}
+function setWho(n){const c=GH();if(!c)return;c.who=String(n).trim().slice(0,30);try{localStorage.setItem('ghcfg',JSON.stringify(c));}catch(e){}}
 const GH=()=>{try{return JSON.parse(localStorage.getItem('ghcfg')||'null');}catch(e){return null;}};
 const tombs=()=>{try{return JSON.parse(localStorage.getItem('ghtomb')||'[]');}catch(e){return [];}};
 const setTombs=a=>{try{localStorage.setItem('ghtomb',JSON.stringify(a));}catch(e){}};
@@ -29,7 +34,7 @@ async function sync(){
   else if(!r.ok)throw new Error('GitHub error '+r.status);
   else (await r.json()).forEach(f=>{const m=f.name.match(/^(\d{4}-\d{2}-\d{2})\.json$/);if(m)remote.set(m[1],f.sha);});
   if(!c.ro){for(const t of tombs()){if(remote.has(t.date)){
-   const d=await ghApi(c,`data/${t.date}.json`,{method:'DELETE',body:JSON.stringify({message:`Delete ${t.date}`,sha:remote.get(t.date)})});
+   const d=await ghApi(c,`data/${t.date}.json`,{method:'DELETE',body:JSON.stringify({message:`Delete ${t.date} by ${t.by||who()||'?'}`,sha:remote.get(t.date)})});
    if(!d.ok&&d.status!==404)throw new Error('Could not delete '+t.date);remote.delete(t.date);}}}
   setTombs([]);
   const local=await allSnaps();let up=0,down=0;
@@ -42,7 +47,8 @@ async function sync(){
    s.sha=j.sha;s.dirty=false;await putSnap(s,true);down++;}
   if(!c.ro)for(const l of local)if(l.pub&&!remote.has(l.date)){await tx('readwrite',s=>s.delete(l.date));down++;} // public copy only, not in the repo
   if(!c.ro){for(const l of local){if(l.pub||!(l.dirty||!l.sha||!remote.has(l.date)))continue;
-   const body={message:`Update ${l.date}`,content:b64e(JSON.stringify({date:l.date,players:l.players.map(({name,power,kills,cats})=>({name,power,kills,cats}))}))};
+   const last=(l.log||[]).slice(-1)[0];
+   const body={message:`Update ${l.date}`+(last?` by ${last.by}: ${last.what}`:''),content:b64e(JSON.stringify({date:l.date,players:l.players.map(({name,power,kills,cats})=>({name,power,kills,cats})),log:l.log||[]}))};
    if(remote.has(l.date))body.sha=remote.get(l.date);
    const w=await ghApi(c,`data/${l.date}.json`,{method:'PUT',body:JSON.stringify(body)});
    if(!w.ok)throw new Error(w.status===404||w.status===403?'The token cannot write to this repo (needs Contents: read and write, or tick View only)':`Could not save ${l.date} (${w.status})`);
@@ -59,7 +65,7 @@ async function sync(){
    Only name, power, kills and categories go public. Written only when it changed. */
 async function publish(c){
  try{
-  const snaps=(await allSnaps()).filter(x=>!x.pub).map(x=>({date:x.date,players:x.players.map(({name,power,kills,cats})=>({name,power,kills,cats}))}));
+  const snaps=(await allSnaps()).filter(x=>!x.pub).map(x=>({date:x.date,players:x.players.map(({name,power,kills,cats})=>({name,power,kills,cats})),log:x.log||[]}));
   const text=JSON.stringify({v:1,snaps});
   const api=`https://api.github.com/repos/${PUB_REPO}/contents/${PUB_FILE}`,h={Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'};
   const g=await fetch(api,{cache:'no-store',headers:h});let sha;
@@ -77,8 +83,8 @@ async function loadPublic(){
  for(const l of local)if(l.pub&&!dates.has(l.date)){await tx('readwrite',s=>s.delete(l.date));n++;}
  for(const x of j.snaps){const l=local.find(y=>y.date===x.date);
   if(l&&!l.pub)continue; // this device's own data wins
-  if(l&&JSON.stringify(l.players)===JSON.stringify(x.players))continue;
-  await putSnap({date:x.date,players:x.players,pub:true},true);n++;}
+  if(l&&JSON.stringify([l.players,l.log])===JSON.stringify([x.players,x.log]))continue;
+  await putSnap({date:x.date,players:x.players,log:x.log||[],pub:true},true);n++;}
  if(n){resetSel=true;window.dispatchEvent(new Event('datachanged'));}}
 
 /* ---------- setup links ----------
@@ -109,10 +115,10 @@ async function makeUnlock(token,pw,repo){
  return {v:1,iter:PW_ITER,salt:toB(salt),iv:toB(iv),ct:toB(ct)};}
 async function getUnlock(){try{const r=await fetch('unlock.json?v='+Date.now(),{cache:'no-store'});return r.ok?await r.json():null;}catch(e){return null;}}
 // returns true when the password opened it and this device is now connected
-async function tryUnlock(u,pw){
+async function tryUnlock(u,pw,name){
  try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB(u.iv)},await pwKey(pw,fromB(u.salt),u.iter||PW_ITER),fromB(u.ct));
   const j=JSON.parse(new TextDecoder().decode(pt));
-  localStorage.setItem('ghcfg',JSON.stringify({repo:j.r,token:j.t,ro:false,pw:true}));return true;}
+  localStorage.setItem('ghcfg',JSON.stringify({repo:j.r,token:j.t,ro:false,pw:true,who:name}));return true;}
  catch(e){return false;}}
 // viewers see the data but not the upload and edit controls
 function setMode(){document.body.classList.toggle('viewer',!canEdit());}
@@ -121,8 +127,9 @@ async function checkLock(){
  setMode();
  if(GH()){$('#lockcard').hidden=true;return;}
  const u=await getUnlock();$('#lockcard').hidden=!u;if(!u)return;
- const go=async()=>{const pw=$('#lockpw').value;if(!pw)return;$('#lockgo').disabled=true;$('#lockmsg').textContent='Unlocking…';
-  if(await tryUnlock(u,pw)){$('#lockcard').hidden=true;$('#lockpw').value='';setMode();toast('Logged in. You can now upload and change data.');sync();}
+ const go=async()=>{const pw=$('#lockpw').value,name=$('#lockname').value.trim().slice(0,30);
+  if(!name){$('#lockmsg').textContent='Enter your name. It is shown on every change you make.';return;}if(!pw)return;$('#lockgo').disabled=true;$('#lockmsg').textContent='Unlocking…';
+  if(await tryUnlock(u,pw,name)){$('#lockcard').hidden=true;$('#lockpw').value='';setMode();toast('Logged in. You can now upload and change data.');sync();}
   else $('#lockmsg').textContent='Wrong password.';
   $('#lockgo').disabled=false;};
  $('#lockgo').onclick=go;$('#lockpw').onkeydown=e=>{if(e.key==='Enter')go();};}
