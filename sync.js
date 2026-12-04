@@ -10,6 +10,8 @@ const canEdit=()=>{const c=GH();return !!(c&&!c.ro);};
 function who(ask){const c=GH();if(!c)return '';
  if(!c.who&&ask){const n=(prompt('Your name? It is shown on every change you make.')||'').trim().slice(0,30);if(n)setWho(n);return n;}
  return c.who||'';}
+// call before any change: asks for the name if this device has none; false = do not make the change
+function needWho(){if(!canEdit()||who(true))return true;alert('Your name is required to make changes. It is shown on every change you make.');return false;}
 function setWho(n){const c=GH();if(!c)return;c.who=String(n).trim().slice(0,30);try{localStorage.setItem('ghcfg',JSON.stringify(c));}catch(e){}}
 const GH=()=>{try{return JSON.parse(localStorage.getItem('ghcfg')||'null');}catch(e){return null;}};
 const tombs=()=>{try{return JSON.parse(localStorage.getItem('ghtomb')||'[]');}catch(e){return [];}};

@@ -39,6 +39,7 @@ $('#pl2').addEventListener('click',async e=>{
  const b=e.target.closest('button'),tr=e.target.closest('tr.d');
  if(tr&&!b){const k=tr.dataset.k;openP.has(k)?openP.delete(k):openP.add(k);drawPlayers();return;}
  if(!b)return;
+ if((b.dataset.rm||b.dataset.ren)&&!needWho())return;
  if(b.dataset.rm){const k=b.dataset.rm;
   if(!confirm(`Remove “${nameOf(k)}” from all saved snapshots? Their history will be erased.`))return;
   for(const s of SN){const n=s.players.filter(p=>norm(p.name)!==k);if(n.length===s.players.length)continue;n.length?await putSnap({...s,players:n},false,`Removed player ${nameOf(k)}`):await delSnap(s.date);}
