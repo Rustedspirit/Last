@@ -14,7 +14,7 @@ const when=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleString([],{month
 const logLine=e=>`<b>${esc(e.by)}</b> · ${esc(e.what)} · ${when(e.at)}`;
 function logHTML(log){if(!log||!log.length)return '';const r=[...log].reverse();
  return r.length===1?`<div class="small">${logLine(r[0])}</div>`:`<details class="small"><summary>${logLine(r[0])}</summary>${r.slice(1).map(e=>`<div>${logLine(e)}</div>`).join('')}</details>`;}
-$('#whoedit').onclick=()=>{const n=(prompt('Your name (shown on every change you make)',who())||'').trim();if(n){setWho(n);renderData();}};
+$('#whoedit').onclick=()=>{const n=(prompt('Your name (shown on every change you make)',who())||'').trim();if(n){setWho(n);renderData();}else alert('The name cannot be empty.');};
 $('#ghnow').onclick=()=>sync();
 $('#ghlinkgo').onclick=()=>{if(!useSetup($('#ghlink').value)){alert('That does not look like a setup link. Ask for a new one.');return;}
  $('#ghlink').value='';toast('Cloud sync connected');renderData();sync();};
@@ -22,11 +22,12 @@ $('#lkmake').onclick=()=>{const t=$('#lktok').value.trim()||(GH()||{}).token;
  if(!t){alert('Paste a token first.');return;}
  $('#lkout').value=makeSetupLink(t,$('#lkro').checked);$('#lkout').hidden=$('#lkcopy').hidden=false;$('#lktok').value='';};
 $('#lkcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#lkout').value);toast('Link copied. Send it privately.');}catch(e){$('#lkout').select();}};
-$('#snaps').addEventListener('click',async e=>{const d=e.target.dataset.d;if(d&&confirm(`Delete snapshot ${d}?`)){await delSnap(d);resetSel=true;renderData();}});
+$('#snaps').addEventListener('click',async e=>{const d=e.target.dataset.d;if(d&&needWho()&&confirm(`Delete snapshot ${d}?`)){await delSnap(d);resetSel=true;renderData();}});
 $('#exp').onclick=async()=>{
  const blob=new Blob([JSON.stringify({v:1,snaps:await allSnaps()})],{type:'application/json'});
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`alliance-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();};
 $('#imp').onchange=async e=>{
+ if(!needWho()){e.target.value='';return;}
  try{const j=JSON.parse(await e.target.files[0].text());
   if(!Array.isArray(j.snaps))throw new Error('bad file');
   for(const s of j.snaps)await putSnap(s,false,'Restored from a backup');resetSel=true;alert(`Restored ${j.snaps.length} snapshot(s).`);renderData();}

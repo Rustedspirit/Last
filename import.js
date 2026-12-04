@@ -82,6 +82,7 @@ $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(
  else return;
  renderReview();});
 $('#save').onclick=async()=>{
+ if(!needWho())return;
  const date=$('#date').value;
  if(pending.some(p=>p.need&&!p.res)){alert('For each name marked “not in the last snapshot”, choose new player or existing player.');return;}
  const bad=pending.filter(p=>!p.name||!valid(p));
