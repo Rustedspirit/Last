@@ -1,0 +1,179 @@
+/* VOICE gaming: a Last Z: Survival Shooter alliance dashboard, dense and exact
+   IDEA five screens in a survivor base: HUD, field report, base blueprint, kill feed, squad sheet
+   PICTURE power trend up top; gain/loss bars, category blueprint, kills podium, arena cards, players sheet
+   COLOUR app amber #f59e0b on night #11151c; newsprint white; cobalt #1240e0; oxblood + gold; plain sheet
+   TYPE Saira Condensed for figures, Inter for text, Source Serif / Space Grotesk per section
+   LAYOUT full-width bands, content to 1240px; two columns above 720px, one below 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--ink:light-dark(#111418,#e8ebef);--mu:light-dark(#5b6470,#98a2ae);--rule:light-dark(#e3e6ea,#262b33);--up:light-dark(#0a7d4f,#4ade80);--dn:light-dark(#c8312b,#f87171)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}
+h1,h2{margin:0;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+h1{font:400 clamp(30px,4.6vw,48px)/1.1 "Black Ops One","Saira Condensed",Inter,sans-serif;letter-spacing:0}
+h2{font-size:clamp(28px,4vw,40px)}
+h3{font-size:16px;margin:24px 0 10px}
+.tag{margin:0 0 8px;font-size:13px;opacity:.75}
+.note{font-size:13px;color:var(--mu);margin:12px 0 0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.dn{color:var(--dn)}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid currentColor;background:transparent;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+
+/* game header */
+.game{background:#0b0e13;color:#eef2f6;padding:calc(env(safe-area-inset-top,0px) + 14px) max(5vw,16px) 12px;border-bottom:4px solid transparent;border-image:repeating-linear-gradient(-45deg,#f59e0b 0 12px,#11151c 12px 24px) 4}
+.gh{display:flex;align-items:center;gap:12px}
+.emb{width:40px;height:40px;flex:none}
+.gt{margin:0;font:400 22px/1.1 "Black Ops One","Saira Condensed",sans-serif;color:#fbbf24}
+.ga{margin:2px 0 0;font-size:14px;color:#9aa6b4}
+.gtx{flex:1}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.hbtn{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid #f59e0b;color:#fbbf24;text-decoration:none;font-size:14px;font-weight:600}
+.whop{font-size:13px;color:#4ade80;white-space:nowrap}
+.lockbox{background:#1b212b;color:#eef2f6;border-bottom:1px solid #2a313c;padding:0 max(5vw,16px)}
+.lockbox summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:#fbbf24;max-width:1240px;margin:0 auto}
+.lockin{max-width:1240px;margin:0 auto;padding-bottom:14px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.lockin p{grid-column:1/-1;margin:0;font-size:14px;color:#9aa6b4}
+.lockin input{min-height:44px;padding:0 12px;border-radius:8px;border:1px solid #333c4a;background:#11151c;color:#eef2f6}
+.lockin button{border-color:#f59e0b;background:#f59e0b;color:#1a1204;font-weight:700}
+#lockmsg:empty{display:none}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#11151c;color:#eef2f6;padding:10px 16px;border-radius:99px;font-size:14px;z-index:20;border:1px solid #f59e0b}
+@media(max-width:600px){.lockin{grid-template-columns:minmax(0,1fr)}.gh{flex-wrap:wrap}.gt{font-size:19px}.ga{font-size:13px}.acts{flex-basis:100%;justify-content:space-between}}
+
+/* section links */
+.nav{display:flex;gap:4px;padding:6px max(5vw,16px);background:#0b0e13;white-space:nowrap}
+.nav a{flex:none;color:#cfd6df;text-decoration:none;font-size:14px;padding:10px 12px;border-radius:8px}
+.nav a:hover{background:#1d232d;color:#fff}
+.nav{position:sticky;top:0;z-index:5;box-shadow:0 1px 0 #2a313c}
+.nav{transition:transform .25s ease}
+.nav.hid{transform:translateY(-100%)}
+@media(prefers-reduced-motion:reduce){.nav{transition:none}}
+.nav a.on{background:#f59e0b;color:#1a1204;font-weight:600}
+
+/* 1 · Dashboard: game HUD, dark in both themes */
+.cmd{background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px),#11151c;color:#eef2f6;--mu:#9aa6b4;--up:#4ade80;--dn:#f87171}
+.cmdtop{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:end}
+.cmd .sub{margin:8px 0 0;color:#9aa6b4;max-width:60ch}
+.pick{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;min-width:240px}
+.pnote{margin:8px 0 0;font-size:14px;color:#9aa6b4;max-width:34ch}
+.pnote a{color:#fbbf24;font-weight:600}
+.pnote b{color:#eef2f6;white-space:nowrap}
+.pick label{font-size:14px;color:#9aa6b4}
+.pick select{min-height:44px;padding:0 10px;border-radius:8px;background:#1b212b;border:1px solid #333c4a;color:#eef2f6}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:1px;background:#2a313c;border:1px solid #2a313c;border-radius:12px;overflow:hidden;margin:24px 0}
+.kpi{background:linear-gradient(#f59e0b,#f59e0b) left top/14px 2px no-repeat,linear-gradient(#f59e0b,#f59e0b) left top/2px 14px no-repeat,linear-gradient(#f59e0b,#f59e0b) right bottom/14px 2px no-repeat,linear-gradient(#f59e0b,#f59e0b) right bottom/2px 14px no-repeat,#151a22;padding:14px 16px}
+.kpi b{display:block;font:800 clamp(30px,4vw,40px)/1.1 "Saira Condensed",sans-serif;color:#fbbf24}
+.kpi span{font-size:14px;color:#9aa6b4}
+.kpi i{font-style:normal;font-size:14px;font-weight:600;margin-left:6px}
+.cmd .fig{min-height:260px}
+.cmd svg text{font:13px Inter,sans-serif;fill:#9aa6b4;paint-order:stroke;stroke:#11151c;stroke-width:4px}
+.cmd svg text.big{font:800 18px "Saira Condensed",sans-serif;fill:#fbbf24}
+
+/* 2 · Front line: field report */
+.news{background:light-dark(#ffffff,#16181c);border-bottom:1px solid var(--rule)}
+.news h2{font-family:"Source Serif 4",Georgia,serif;font-weight:700;max-width:24ch}
+.news h3{font-family:"Source Serif 4",Georgia,serif;font-size:19px;border-top:3px solid var(--ink);padding-top:8px}
+.newshead{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:end;padding-bottom:8px}
+.seg{display:flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+.bars .row{display:grid;grid-template-columns:minmax(6em,9em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .tr{height:14px}
+.bars .br{display:block;height:100%;background:var(--up);border-radius:0 3px 3px 0}
+.bars .br.neg{background:var(--dn)}
+.bars .v{font-weight:600;text-align:right}
+.empty{color:var(--mu);font-size:15px;padding:8px 0}
+
+.stamp{display:inline-block;padding:0 8px;border:2px solid var(--dn);color:var(--dn);font:400 13px/1.6 "Black Ops One",sans-serif;transform:rotate(-3deg)}
+
+/* 3 · Base build: blueprint */
+.blue{background-color:#1240e0;color:#fff;font-family:"Space Grotesk",Inter,sans-serif;background-image:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px);background-size:24px 24px}
+:root[data-theme=dark] .blue{background-color:#0c2a9a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .blue{background-color:#0c2a9a}}
+.blue h2{font-weight:700}
+.blue .note{color:#d7e0ff}
+.stackbar{display:flex;height:44px;margin:24px 0 8px;border:2px solid #fff;border-radius:4px;overflow:hidden}
+.stackbar div{border-right:2px solid #1240e0;display:grid;place-items:center;font-size:13px;font-weight:700;overflow:hidden;white-space:nowrap}
+.stackbar div:last-child{border-right:0}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-top:16px}
+.cat{border:1.5px solid rgba(255,255,255,.7);border-radius:6px;padding:14px;background:rgba(5,20,90,.35)}
+.cat .k{display:flex;align-items:center;gap:8px;font-size:15px}
+.cat .sw{width:12px;height:12px;border-radius:2px;flex:none}
+.cat b{display:block;font-size:30px;line-height:1.15;margin:6px 0 2px}
+.cat .d{font-size:14px;font-weight:600}
+.cat .d.up{color:#b9f6ca}.cat .d.dn{color:#ffc2bd}
+.cat .lead{font-size:13px;color:#d7e0ff;margin-top:8px;border-top:1px dashed rgba(255,255,255,.4);padding-top:8px}
+
+/* 4 · Kill feed */
+.arena{background:radial-gradient(120% 80% at 50% 0%,#4a1216 0%,#1c0709 60%,#120405 100%);color:#f6ece0;--mu:#cbb7a6}
+.arena h2{font:400 clamp(30px,4.6vw,48px)/1.1 "Black Ops One","Saira Condensed",sans-serif;letter-spacing:0}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;max-width:720px;margin:28px auto 0}
+.pod{text-align:center}
+.pod .who{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .gain{font:800 clamp(22px,4vw,30px)/1.1 "Saira Condensed",sans-serif;color:#f2c14e}
+.pod .blk{margin-top:8px;border-radius:8px 8px 0 0;display:grid;place-items:center;font:800 40px "Saira Condensed",sans-serif;color:#2a0b0d;background:linear-gradient(#f2c14e,#b8841f)}
+.pod.p2 .blk{background:linear-gradient(#e3e6ea,#9aa1a9)}
+.pod.p3 .blk{background:linear-gradient(#e0a36b,#9c5f2c)}
+.arena h3{font-family:"Saira Condensed",sans-serif;font-size:24px;border-top:1px solid #6b2a2e;padding-top:20px;margin-top:0}
+.ranks{list-style:none;margin:0;padding:0;columns:2 320px;column-gap:40px}
+.ranks li{break-inside:avoid;display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #3a1518}
+.ranks .r{font:800 20px "Saira Condensed",sans-serif;color:#f2c14e}
+.ranks .meter{height:6px;background:#3a1518;border-radius:3px;margin-top:4px}
+.ranks .meter i{display:block;height:100%;background:#d94a3a;border-radius:3px}
+.ranks .v{text-align:right;font-weight:600}
+.ranks .v small{display:block;font-weight:500;color:#cbb7a6;font-size:13px}
+
+/* 5 · Arena power: versus screen, dark in both themes */
+.ap{background:linear-gradient(115deg,rgba(34,211,238,.14) 0 38%,transparent 38% 62%,rgba(244,114,182,.14) 62%),#0b1424;color:#eaf4ff;--mu:#9fb3c8;--up:#4ade80;--dn:#fb7185}
+.ap h2{font:400 clamp(30px,4.6vw,48px)/1.1 "Black Ops One","Saira Condensed",sans-serif;letter-spacing:0}
+.aprow{margin-top:24px;--c:#22d3ee}
+.aprow.v3{--c:#f472b6}
+.apm{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;border-bottom:2px solid var(--c);padding-bottom:8px;margin-bottom:12px}
+.apm b{font:400 clamp(30px,5vw,44px)/1 "Black Ops One",sans-serif;color:var(--c);font-style:italic}
+.apm span{font-size:15px;color:#9fb3c8}
+.apm strong{color:#eaf4ff}
+.apcards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(100px,1fr);gap:8px;padding-bottom:6px;scroll-snap-type:x mandatory}
+.apc{scroll-snap-align:start;display:grid;gap:2px;padding:12px 12px 10px;background:#13233a;border:1px solid #23395a;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.apc .r{font:400 15px "Black Ops One",sans-serif;color:var(--c)}
+.apc .n{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apc b{font:800 24px/1.1 "Saira Condensed",sans-serif}
+.apc .d{font-size:13px;font-weight:600}
+.apc.t1{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 35%,#13233a),#13233a);border-color:var(--c)}
+.apc.t2,.apc.t3{border-color:color-mix(in srgb,var(--c) 55%,#23395a)}
+
+.only{display:inline-block;padding:1px 8px;border-radius:99px;background:#f59e0b;color:#1a1204;font-size:12px;font-weight:700}
+[hidden]{display:none!important}
+
+/* 6 · Players: squad sheet */
+.sheet{background:var(--bg)}
+.sheethead{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:16px}
+.sheet input[type=search]{min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);width:min(100%,280px)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{font-size:13px;font-weight:600;color:var(--mu);cursor:pointer;user-select:none;border-bottom:2px solid var(--ink)}
+th[aria-sort]::after{content:" ↓"}
+th[aria-sort=ascending]::after{content:" ↑"}
+tbody tr.m{cursor:pointer}
+tbody tr.m:nth-child(4n+1){background:light-dark(#f7f8fa,#14171c)}
+tbody tr.m:hover{background:light-dark(#fff6e0,#2a2210)}
+.rk{color:var(--mu);font-size:13px;margin-right:4px}
+.badge{font-size:12px;font-weight:600;padding:1px 6px;border-radius:99px;background:light-dark(#fef3c7,#3a2a08);color:light-dark(#92400e,#fbbf24);margin-left:6px}
+tr.x td{background:light-dark(#fffbeb,#1c1a12);white-space:normal;text-align:left;font-size:14px}
+tr.x .cg{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:6px 16px}
+.paste{margin-top:28px;border-top:1px solid var(--rule);padding-top:12px}
+.paste summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.paste textarea{width:100%;border:1px solid var(--rule);border-radius:8px;padding:10px;background:var(--bg);font:13px ui-monospace,Menlo,monospace}
+
+@media(max-width:720px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cat:last-child:nth-child(odd){grid-column:1/-1}table{font-size:13px}th,td{padding:7px 4px}.bars .row{grid-template-columns:minmax(5em,7.5em) minmax(0,1fr) auto}.podium{gap:6px}.pod .blk{font-size:30px}}
+@media(prefers-reduced-motion:no-preference){.bars .br,.ranks .meter i{transition:width .5s ease}}

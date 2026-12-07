@@ -21,7 +21,9 @@ h2{font-size:15px;margin:0 0 6px;font-weight:650}
 .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center;letter-spacing:.5px;flex:none}
 .title{font-weight:700;font-size:16px;line-height:1.1}
 .sub{color:var(--hdmu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.syncpill{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);color:var(--hdtx);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;white-space:nowrap;max-width:48vw;overflow:hidden}
+.syncpill{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);color:var(--hdtx);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;white-space:nowrap;max-width:34vw;overflow:hidden}
+.hdr-r{display:flex;align-items:center;gap:6px;min-width:0}
+.dashlink{flex:none;background:var(--ac);color:#1a1204;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
 .syncpill .dot{width:8px;height:8px;border-radius:50%;background:#64748b;flex:none}
 .syncpill.ok .dot{background:#22c55e}.syncpill.busy .dot{background:#f59e0b;animation:pulse 1s infinite}.syncpill.err .dot{background:#ef4444}
 @keyframes pulse{50%{opacity:.3}}
