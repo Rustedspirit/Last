@@ -1,7 +1,7 @@
 # Alliance Tracker 2.0: how to install and update from an iPhone
 
 ## What changed
-The app is now 11 small files instead of one big `index.html`. All of them sit **next to each other in the top level** of your public repo (no folders, which keeps uploading from an iPhone easy).
+The app is now 14 small files instead of one big `index.html`. All of them sit **next to each other in the top level** of your public repo (no folders, which keeps uploading from an iPhone easy).
 
 | File | What it holds | How often it changes |
 |---|---|---|
@@ -16,13 +16,16 @@ The app is now 11 small files instead of one big `index.html`. All of them sit *
 | `players.js` | Players tab | Sometimes |
 | `data.js` | Data tab | Rarely |
 | `app.js` | Tabs and start-up | Rarely |
+| `dashboard.html` | Dashboard page (opens from the Dashboard button) | Rarely |
+| `dashboard.css` | Dashboard look | Sometimes |
+| `dashboard.js` | Dashboard sections; uses the same login and data as the tracker | Sometimes |
 
 Your saved snapshots and sync settings are kept: they live in the browser for your site's address, and the address does not change.
 
 ## First install (one time)
-1. Save all 11 files to the **Files** app on the iPhone (for example in a folder called `Alliance Tracker`).
+1. Save all 14 files to the **Files** app on the iPhone (for example in a folder called `Alliance Tracker`).
 2. In Safari open your public repo on github.com (signed in).
-3. Tap **Add file**, then **Upload files**, then **choose your files**. Pick all 11 files (tap **Select** in the Files picker to choose several).
+3. Tap **Add file**, then **Upload files**, then **choose your files**. Pick all 14 files (tap **Select** in the Files picker to choose several).
 4. Scroll down, tap **Commit changes**. The new `index.html` replaces the old one.
 5. Wait 1 to 2 minutes, then open the app from the Home Screen.
 
