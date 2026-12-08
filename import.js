@@ -30,6 +30,7 @@ $('#go').onclick=async()=>{
  const date=$('#date').value;if(!date){alert('Pick a date');return;}
  $('#go').disabled=true;$('#prog').hidden=false;$('#review').hidden=true;
  try{
+  await ensureOCR(); // the text reader loads only when needed (manage.js)
   const out=await processFiles(fs,(p,m)=>{$('#prog').value=p;$('#stat').textContent=m;});let players=out.players;
   const snaps=await allSnaps();const prev=[...snaps].reverse().find(s=>s.date<date);
   pending=matchAgainst(players,prev,learnedNames(snaps));
@@ -106,7 +107,7 @@ $('#save').onclick=async()=>{
  const learn=pending.filter(p=>p.read&&norm(p.read)!==norm(p.name)).map(p=>[p.read,p.name]);
  await putSnap(addAliases({date,players:old?mergeInto(old.players,fresh):fresh,log:old?old.log:[],...(old&&old.aliases?{aliases:old.aliases}:{})},learn),false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
  resetSel=true;window.dispatchEvent(new Event("datachanged"));
- $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in the Data tab.`;pending=[];
+ $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in Manage > Data.`;pending=[];
 };
 
 // adds newly read players to an existing snapshot of the same date

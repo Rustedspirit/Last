@@ -238,7 +238,7 @@ async function boot(){
  if(!ok){try{const r=await fetch('public.json?v='+Date.now(),{cache:'no-store'});if(r.ok)ok=load(await r.json());}catch(e){}}
  if(ok){real=true;render();}
 }
-// Player login: same alliance password and saved login as the Tracker (sync.js)
+// Player login: alliance password and saved login from sync.js
 function showWho(){const c=cfg(),p=$('#whop');p.hidden=!c;if(c)p.textContent=c.ro?'View only':'Logged in'+(c.who?' · '+c.who:'');}
 async function login(){
  showWho();if(!APP)return;
@@ -247,13 +247,14 @@ async function login(){
  const go=async()=>{const pw=$('#lockpw').value,name=$('#lockname').value.trim().slice(0,30);
   if(!name){$('#lockmsg').textContent='Enter your name. It is shown on every change you make.';return;}if(!pw)return;
   $('#lockgo').disabled=true;$('#lockmsg').textContent='Unlocking…';
-  if(await tryUnlock(u,pw,name)){$('#lockcard').hidden=true;$('#lockpw').value='';showWho();toast('Logged in.');await boot();sync();}
+  if(await tryUnlock(u,pw,name)){$('#lockcard').hidden=true;$('#lockpw').value='';showWho();if(typeof hqRefresh==='function')hqRefresh();toast('Logged in. Manage is at the bottom of the page.');await boot();sync();}
   else $('#lockmsg').textContent='Wrong password.';
   $('#lockgo').disabled=false;};
  $('#lockgo').onclick=go;$('#lockpw').onkeydown=e=>{if(e.key==='Enter')go();};
 }
-document.addEventListener('click',e=>{if(e.target.id==='pnlog'){e.preventDefault();const l=$('#lockcard');if(l.hidden)location.href='./';else{l.open=true;l.scrollIntoView({behavior:'smooth'});$('#lockname').focus();}}});
+document.addEventListener('click',e=>{if(e.target.id==='pnlog'){e.preventDefault();const l=$('#lockcard');if(!l.hidden){l.open=true;l.scrollIntoView({behavior:'smooth'});$('#lockname').focus();}}});
 // a sync that downloaded new snapshots: redraw with them
 addEventListener('datachanged',()=>{if(loggedIn())boot();});
+window.dashWho=showWho; // manage.js updates the name in the header after Change name
 boot();login();
 }
