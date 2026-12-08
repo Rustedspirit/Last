@@ -12,8 +12,10 @@ function who(ask){const c=GH();if(!c)return '';
  return c.who||'';}
 // call before any change: asks for the name if this device has none; false = do not make the change
 function needWho(){if(!canEdit()||who(true))return true;alert('Your name is required to make changes. It is shown on every change you make.');return false;}
-function setWho(n){const c=GH();if(!c)return;c.who=String(n).trim().slice(0,30);try{localStorage.setItem('ghcfg',JSON.stringify(c));}catch(e){}}
-const GH=()=>{try{return JSON.parse(localStorage.getItem('ghcfg')||'null');}catch(e){return null;}};
+function setWho(n){const c=GH();if(!c||c.sb)return; // accounts sign with the account name
+ c.who=String(n).trim().slice(0,30);try{localStorage.setItem('ghcfg',JSON.stringify(c));}catch(e){}}
+const GH=()=>{if(typeof SB_ON!=='undefined'&&SB_ON)return sbCfg(); // personal accounts (accounts.js)
+ try{return JSON.parse(localStorage.getItem('ghcfg')||'null');}catch(e){return null;}};
 const tombs=()=>{try{return JSON.parse(localStorage.getItem('ghtomb')||'[]');}catch(e){return [];}};
 const setTombs=a=>{try{localStorage.setItem('ghtomb',JSON.stringify(a));}catch(e){}};
 const b64e=s=>btoa(unescape(encodeURIComponent(s))),b64d=s=>decodeURIComponent(escape(atob(s.replace(/\s/g,''))));
@@ -29,6 +31,8 @@ function queueSync(){if(!GH())return;clearTimeout(syncTimer);syncTimer=setTimeou
 async function sync(){
  const c=GH();if(!c){setGh('Not connected.');return;}if(syncing)return;syncing=true;setGh('Syncing…','busy');
  try{
+  if(c.sb){const {up,down}=await sbSync(c);if(up||down){resetSel=true;window.dispatchEvent(new Event('datachanged'));}
+   setGh(`Synced ${new Date().toLocaleTimeString()} · ${up} uploaded, ${down} downloaded`+(c.ro?' · view only':''),'ok');syncing=false;return;}
   const r=await ghApi(c,'data'),remote=new Map();
   if(r.status===404){const rr=await fetch(`https://api.github.com/repos/${c.repo}`,{headers:{Authorization:'Bearer '+c.token}});
    if(!rr.ok)throw new Error('Repo not found, or the token cannot access it');}
@@ -77,10 +81,14 @@ async function publish(c){
   const w=await fetch(api,{method:'PUT',headers:h,body:JSON.stringify({message:'Update public view',content:b64e(text),...(sha?{sha}:{})})});
   return w.ok?' · public view updated':' · public copy not updated (the alliance token needs Contents: Read and write on '+PUB_REPO+')';
  }catch(e){return ' · public copy not updated';}}
+// the public stats: from the alliance server when personal accounts are on, else public.json
+async function fetchPublic(){
+ if(typeof SB_ON!=='undefined'&&SB_ON)return sbPublic();
+ const r=await fetch(PUB_FILE+'?v='+Date.now(),{cache:'no-store'});return r.ok?r.json():null;}
 // visitors who are not logged in: load the public copy (replaces earlier public copies on this device)
 async function loadPublic(){
  if(GH())return;
- let j;try{const r=await fetch(PUB_FILE+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;j=await r.json();}catch(e){return;}
+ let j;try{j=await fetchPublic();}catch(e){return;}
  if(!j||!Array.isArray(j.snaps))return;
  const local=await allSnaps(),dates=new Set(j.snaps.map(x=>x.date));let n=0;
  for(const l of local)if(l.pub&&!dates.has(l.date)){await tx('readwrite',s=>s.delete(l.date));n++;}

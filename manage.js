@@ -20,18 +20,21 @@ function ensureOCR(){
 let hqCur='import';
 function hqPane(t){
  if(t==='import'&&!canEdit())t='players'; // view-only devices cannot upload
+ if(t==='accounts'&&!(GH()||{}).admin)t='players'; // admins only (personal accounts)
  hqCur=t;
  document.querySelectorAll('#hqtabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));
  document.querySelectorAll('#hq .pane').forEach(p=>p.hidden=p.dataset.t!==t);
  if(t==='import'&&canEdit())ensureOCR().catch(()=>{});
- if(t==='players')renderPlayers();if(t==='data')renderData();}
+ if(t==='players')renderPlayers();if(t==='data')renderData();if(t==='accounts')renderAccounts();}
 document.querySelectorAll('#hqtabs button').forEach(b=>b.onclick=()=>hqPane(b.dataset.t));
 
 // shows Manage, the header Upload button and the sync pill only on a logged-in device
 function hqRefresh(){
  const c=GH();setMode();
  ['#hq','#hqnav','#hqbtn','#syncpill'].forEach(id=>$(id).hidden=!c);
+ $('#hqacc').hidden=!(c&&c.admin);
  if(!c)return;
+ if(c.admin)sbRest(`members?select=user_id&status=eq.pending&alliance_id=eq.${c.a}`).then(r=>accBadge(r.length)).catch(()=>{});
  $('#hqbtn').textContent=canEdit()?'Upload':'Manage';
  setGh('Connected.');hqPane(hqCur);}
 $('#syncpill').onclick=()=>sync();

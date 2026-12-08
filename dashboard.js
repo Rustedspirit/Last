@@ -158,8 +158,11 @@ function arenaPower(D){
 
 // 3v3 editor: logged-in players with write access type F1, F2, F3 for one player on the shown date.
 // Saved into that date's snapshot on this phone, then synced to the private data repo (never public.json).
+// With personal accounts, admins may allow members to type only their own 3v3 (saved on the server right away).
+const ownOnly=()=>{const c=cfg();return !!(c&&c.sb&&c.arena&&c.ro);};
 function ed3(D){
- const box=$('#ap3ed');box.hidden=!(APP&&real&&typeof canEdit==='function'&&canEdit());if(box.hidden)return;
+ const box=$('#ap3ed');box.hidden=!(APP&&real&&typeof canEdit==='function'&&(canEdit()||ownOnly()));if(box.hidden)return;
+ if(ownOnly()){const n=$('#e3n');if(n.value!==cfg().who){n.value=cfg().who;n.dispatchEvent(new Event('change'));}n.readOnly=true;}
  $('#ap3date').textContent=`Saves to ${dayL(D.B.date)}. Type numbers in full or like the game shows them (85.2M).`;
  $('#e3list').innerHTML=D.B.players.map(p=>`<option value="${esc(p.name)}">`).join('');
 }
@@ -173,6 +176,9 @@ if(APP){
  const save=async del=>{
   const name=$('#e3n').value.trim();if(!name){$('#e3msg').textContent='Type a player name.';return;}
   const v=e3vals();if(!del&&!v.every(x=>Number.isFinite(x)&&x>=0)){$('#e3msg').textContent='Enter F1, F2 and F3.';return;}
+  if(ownOnly()){$('#e3msg').textContent='Saving…';
+   try{await sbRpc('set_my_arena3v3',{d:snaps[ib].date,f:del?null:v});$('#e3msg').textContent=del?'Removed your 3v3.':`Saved: your 3v3 total ${fmt(v[0]+v[1]+v[2])}.`;await sync();}
+   catch(e){$('#e3msg').textContent=e.message;}return;}
   if(!needWho())return;
   const date=snaps[ib].date,s=(await allSnaps()).find(x=>x.date===date);if(!s)return;
   let p=s.players.find(q=>norm(q.name)===norm(name));
@@ -235,13 +241,16 @@ if(!APP){fillPick();render();}
 async function boot(){
  let ok=false;
  if(APP&&loggedIn()){try{ok=load(await allSnaps());}catch(e){}}
- if(!ok){try{const r=await fetch('public.json?v='+Date.now(),{cache:'no-store'});if(r.ok)ok=load(await r.json());}catch(e){}}
+ if(!ok){try{if(APP)ok=load(await fetchPublic());else{const r=await fetch('public.json?v='+Date.now(),{cache:'no-store'});if(r.ok)ok=load(await r.json());}}catch(e){}}
  if(ok){real=true;render();}
 }
 // Player login: alliance password and saved login from sync.js
-function showWho(){const c=cfg(),p=$('#whop');p.hidden=!c;if(c)p.textContent=c.ro?'View only':'Logged in'+(c.who?' · '+c.who:'');}
+function showWho(){const c=cfg(),p=$('#whop');p.hidden=!c;if(c)p.textContent=c.sb?(c.who+(c.admin?' · Admin':'')):c.ro?'View only':'Logged in'+(c.who?' · '+c.who:'');}
 async function login(){
  showWho();if(!APP)return;
+ if(typeof SB_ON!=='undefined'&&SB_ON){ // personal accounts (accounts.js)
+  await sbLogin(async()=>{showWho();if(typeof hqRefresh==='function')hqRefresh();resetSel=true;await boot();if(loggedIn())sync();});
+  if(loggedIn())sync();return;}
  if(loggedIn()){$('#lockcard').hidden=true;sync();return;}
  const u=await getUnlock();$('#lockcard').hidden=!u;if(!u)return;
  const go=async()=>{const pw=$('#lockpw').value,name=$('#lockname').value.trim().slice(0,30);

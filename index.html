@@ -14,6 +14,7 @@
     dashboard.css  look and colours
     core.js        shared helpers, on-device storage, sort controls, learned names
     sync.js        Player login, cloud sync with the private data repo, public.json
+    accounts.js    Personal accounts on the alliance server (Supabase): login, sign up, Manage > Accounts, data move
     ocr.js         reading the Details screen        rank.js     reading the Ranking screen
     members.js     reading the Members screen (arena 1v1)
     import.js      Manage > Upload: name matching, review, save
@@ -38,12 +39,15 @@
  </div>
 </header>
 <details class="lockbox" id="lockcard" hidden>
- <summary>Player login</summary>
+ <summary id="locksum">Player login</summary>
  <div class="lockin">
-  <p>Log in to pick compare dates, see Arena power, and upload or fix data. Enter the alliance password once and this phone stays logged in.</p>
+  <p id="locktx">Log in to pick compare dates, see Arena power, and upload or fix data. Enter the alliance password once and this phone stays logged in.</p>
   <input id="lockname" placeholder="Your name (shown on your changes)" maxlength="30" autocomplete="nickname">
   <input id="lockpw" type="password" placeholder="Alliance password" autocomplete="current-password">
+  <input id="lockpw2" type="password" placeholder="Repeat the password" autocomplete="new-password" hidden>
   <button id="lockgo">Log in</button>
+  <p class="small" id="lockalt" hidden></p>
+  <p class="small" id="lockoutp" hidden><a href="#" id="lockout">Log out</a></p>
   <p id="lockmsg" role="status"></p>
  </div>
 </details>
@@ -153,7 +157,7 @@
   <p class="tag"><span class="only">Logged-in players only</span></p>
   <h2>Manage</h2>
   <div class="hqtabs" id="hqtabs" role="group" aria-label="Manage">
-   <button data-t="import" aria-pressed="true">Upload</button><button data-t="players" aria-pressed="false">Players</button><button data-t="data" aria-pressed="false">Data</button>
+   <button data-t="import" aria-pressed="true">Upload</button><button data-t="players" aria-pressed="false">Players</button><button data-t="data" aria-pressed="false">Data</button><button data-t="accounts" aria-pressed="false" id="hqacc" hidden>Accounts</button>
   </div>
 
   <div class="pane" data-t="import">
@@ -222,13 +226,25 @@
     <input type="file" id="imp" accept=".json"></div></div>
    <div class="mu small center" id="ver"></div>
   </div>
+
+  <div class="pane" data-t="accounts" hidden>
+   <div class="card"><h3>Waiting for approval</h3><p class="mu">New accounts can't see anything until you approve them. Only approve names you know from the alliance.</p><div id="accwait" class="mu"></div></div>
+   <div class="card"><h3>Accounts</h3><p class="mu">Admins can change everything and manage accounts. Forgot a password? Tap New password and tell them the new one privately.</p><div id="acclist" class="mu"></div></div>
+   <div class="card"><h3>What members can do</h3>
+    <div class="row"><select id="acccan" style="flex:1"><option value="view">View everything, change nothing</option><option value="arena">View everything, type their own arena 3v3</option><option value="edit">View and change everything</option></select></div>
+    <p class="mu">Admins can always change everything.</p></div>
+   <div class="card"><h3>Move data from the old login</h3>
+    <p class="mu">Copies every date from the old private data (Last_data) to the alliance server: players, arena power, learned name fixes and change history. It only adds or updates dates, so it is safe to run again. Leave the password empty if this phone was logged in with the old alliance password.</p>
+    <div class="row"><input id="mvpw" type="password" placeholder="Old alliance password" style="flex:1" autocomplete="off"><button class="p" id="mvgo">Move data</button></div>
+    <div class="mu" id="mvmsg"></div></div>
+  </div>
  </div>
 </section>
 
 <script>
 // Loads the app files in order. Date.now() fetches the newest copy every time.
 // The text reader (tesseract.js) is loaded only when a logged-in player opens Manage > Upload.
-(function(){var v=Date.now();['core','sync','ocr','rank','members','import','players','data','manage','dashboard'].forEach(function(n){
+(function(){var v=Date.now();['core','sync','accounts','ocr','rank','members','import','players','data','manage','dashboard'].forEach(function(n){
  var s=document.createElement('script');s.src=n+'.js?v='+v;s.async=false;
  s.onerror=function(){document.body.insertAdjacentHTML('afterbegin','<p style="background:#b91c1c;color:#fff;margin:0;padding:12px 16px">Could not load '+n+'.js. Check that it was uploaded next to index.html.</p>');};
  document.body.appendChild(s);});})();
