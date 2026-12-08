@@ -114,6 +114,17 @@
   <h2 id="aphead">Arena power</h2>
   <div class="aprow v1" id="ap1"></div>
   <div class="aprow v3" id="ap3"></div>
+  <!-- 1v1 can also be typed in by logged-in players (it is usually read from the Members screen) -->
+  <details class="ap3ed ap1ed" id="ap1ed" hidden>
+   <summary>Add or edit 1v1 power</summary>
+   <p class="note" id="ap1date"></p>
+   <div class="ap3f">
+    <label class="wide">Player <input id="e1n" list="e3list" autocomplete="off" placeholder="Name"></label>
+    <label class="wide">1v1 power <input id="e1v" autocomplete="off" placeholder="e.g. 218.1M"></label>
+   </div>
+   <div class="ap3btn"><button id="e1save">Save</button><button id="e1del">Remove 1v1</button></div>
+   <p class="note" id="e1msg"></p>
+  </details>
   <!-- 3v3 is typed in by logged-in players: three formations F1, F2, F3; the total is their sum -->
   <details class="ap3ed" id="ap3ed" hidden>
    <summary>Add or edit 3v3 power</summary>
