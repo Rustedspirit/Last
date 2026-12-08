@@ -157,10 +157,11 @@ function arenaPower(D){
  $('#aphead').textContent=t1&&t3?(t1.name===t3.name?`${t1.name} rules both 1v1 and 3v3`:`${t1.name} rules 1v1, ${t3.name} rules 3v3`):'Arena power';
 }
 
-// 3v3 editor: logged-in players with write access type F1, F2, F3 for one player on the shown date.
+// 1v1 and 3v3 editors: logged-in players with write access type F1, F2, F3 for one player on the shown date.
 // Saved into that date's snapshot on this phone, then synced to the private data repo (never public.json).
 function ed3(D){
- const box=$('#ap3ed');box.hidden=!(APP&&real&&typeof canEdit==='function'&&canEdit());if(box.hidden)return;
+ const box=$('#ap3ed');box.hidden=$('#ap1ed').hidden=!(APP&&real&&typeof canEdit==='function'&&canEdit());if(box.hidden)return;
+ $('#ap1date').textContent=`Saves to ${dayL(D.B.date)}. Type the number in full or like the game shows it (218.1M).`;
  $('#ap3date').textContent=`Saves to ${dayL(D.B.date)}. Type numbers in full or like the game shows them (85.2M).`;
  $('#e3list').innerHTML=D.B.players.map(p=>`<option value="${esc(p.name)}">`).join('');
 }
@@ -183,6 +184,21 @@ if(APP){
   $('#e3msg').textContent=del?`Removed 3v3 for ${p.name}.`:`Saved: ${p.name} 3v3 total ${fmt(p.arena3v3)}.`;
   await boot();};
  $('#e3save').onclick=()=>save(false);$('#e3del').onclick=()=>save(true);
+ // 1v1 editor: same idea, one number (arena1v1) for one player on the shown date. Private data only.
+ $('#e1n').addEventListener('change',()=>{const k=norm($('#e1n').value),p=k?snaps[ib].players.find(q=>norm(q.name)===k):null;
+  $('#e1v').value=p&&Number.isFinite(p.arena1v1)?p.arena1v1:'';$('#e1msg').textContent=p?'':'New name: this adds the player to this date.';});
+ const save1=async del=>{
+  const name=$('#e1n').value.trim();if(!name){$('#e1msg').textContent='Type a player name.';return;}
+  const v=typedPower($('#e1v').value);if(!del&&!(Number.isFinite(v)&&v>=0)){$('#e1msg').textContent='Enter the 1v1 power.';return;}
+  if(!needWho())return;
+  const date=snaps[ib].date,s=(await allSnaps()).find(x=>x.date===date);if(!s)return;
+  let p=s.players.find(q=>norm(q.name)===norm(name));
+  if(del){if(!p||!Number.isFinite(p.arena1v1)){$('#e1msg').textContent='No 1v1 saved for this player.';return;}delete p.arena1v1;$('#e1v').value='';}
+  else{if(!p){p={name,power:NaN,kills:NaN,cats:null};s.players.push(p);}p.arena1v1=v;}
+  await putSnap(s,false,`${del?'Removed':'Set'} 1v1 for ${p.name}`);
+  $('#e1msg').textContent=del?`Removed 1v1 for ${p.name}.`:`Saved: ${p.name} 1v1 ${fmt(p.arena1v1)}.`;
+  await boot();};
+ $('#e1save').onclick=()=>save1(false);$('#e1del').onclick=()=>save1(true);
 }
 
 // 6 · Players
