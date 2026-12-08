@@ -37,6 +37,18 @@ function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);
  return p[n];}
 const sim=(a,b)=>{a=norm(a);b=norm(b);const L=Math.max(a.length,b.length);return L?1-lev(a,b)/L:0;};
 
+// arena power as the game shows it: "218.1M" -> 218100000. Returns NaN when the text has no such number.
+const UNIT={K:1e3,M:1e6,B:1e9};
+function arenaNum(t){
+ t=String(t||'').replace(/(\d)[oO]/g,'$10').replace(/[oO](\d)/g,'0$1');
+ let m=[...t.matchAll(/(\d{1,3})\s?[.,·]\s?(\d)\s?([KMB])/gi)].pop();
+ if(m)return Math.round(parseFloat(m[1]+'.'+m[2])*UNIT[m[3].toUpperCase()]);
+ m=[...t.matchAll(/(?:^|[^\d])(\d{2,4})\s?([KMB])\b/gi)].pop(); // dot not seen: 2181M is 218.1M
+ if(m)return Math.round(parseInt(m[1],10)/10*UNIT[m[2].toUpperCase()]);
+ return NaN;}
+// a power number typed by hand: "85.2M", "1B", "850k" or in full "85,200,000"
+function typedPower(t){t=String(t||'').trim().replace(/,/g,'');const m=t.match(/^(\d+(?:\.\d+)?)\s*([KMB])$/i);
+ if(m)return Math.round(parseFloat(m[1])*UNIT[m[2].toUpperCase()]);return /^\d+$/.test(t)?parseInt(t,10):NaN;}
 /* ---------- learned names ----------
    When a name is corrected (edited on the review screen, "I misread" choice, or Rename in Players),
    the app remembers it in snapshot.aliases: {misread name (norm): {to: correct name, at: time}}.

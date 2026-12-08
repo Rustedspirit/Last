@@ -43,7 +43,7 @@ const catSum=p=>(p.cats||[]).reduce((a,b)=>a+b,0);
 const fromRank=p=>(p.src==='rank'||p.src==='arena')&&!(Array.isArray(p.cats)&&p.cats.some(Number.isFinite));
 const valid=p=>fromRank(p)?(Number.isFinite(p.power)||Number.isFinite(p.kills)||Number.isFinite(p.arena1v1)):aligned(p);
 // arena power can be typed like the game shows it (218.1M) or in full
-const arenaIn=t=>{const v=arenaNum(t);return Number.isFinite(v)?v:toNum(t);};
+const arenaIn=t=>{const v=typedPower(t);return Number.isFinite(v)?v:toNum(t);};
 const aligned=p=>Array.isArray(p.cats)&&p.cats.length===5&&p.cats.every(Number.isFinite)&&Number.isFinite(p.power)&&Number.isFinite(p.kills)&&catSum(p)===p.power;
 function candidates(p){
  const used=new Set(pending.filter(x=>x!==p&&x.res&&x.res.from).map(x=>x.res.from));

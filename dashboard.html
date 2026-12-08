@@ -101,6 +101,21 @@
   <h2 id="aphead">Arena power</h2>
   <div class="aprow v1" id="ap1"></div>
   <div class="aprow v3" id="ap3"></div>
+  <!-- 3v3 is typed in by logged-in players: three formations F1, F2, F3; the total is their sum -->
+  <details class="ap3ed" id="ap3ed" hidden>
+   <summary>Add or edit 3v3 power</summary>
+   <p class="note" id="ap3date"></p>
+   <div class="ap3f">
+    <label class="wide">Player <input id="e3n" list="e3list" autocomplete="off" placeholder="Name"></label>
+    <datalist id="e3list"></datalist>
+    <label>F1 <input id="e3f1" autocomplete="off" placeholder="e.g. 85.2M"></label>
+    <label>F2 <input id="e3f2" autocomplete="off"></label>
+    <label>F3 <input id="e3f3" autocomplete="off"></label>
+   </div>
+   <p class="ap3tot">Total power: <b class="num" id="e3tot">–</b></p>
+   <div class="ap3btn"><button id="e3save">Save</button><button id="e3del">Remove 3v3</button></div>
+   <p class="note" id="e3msg"></p>
+  </details>
  </div>
 </section>
 
