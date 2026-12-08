@@ -1,4 +1,4 @@
-/* players.js: Players tab. Everyone ever seen, with search, sorting by change, charts, rename and remove.
+/* players.js: Manage > Players. Everyone ever seen, with search, sorting by change, charts, rename and remove.
    Rename also teaches the importer the new name (see learned names in core.js). */
 const pSt=pref('psort',{k:'power',d:-1});
 const P_OPTS=[{k:'power',label:'Total power'},{k:'kills',label:'Total kills'},{k:'dp',label:'Power change'},{k:'pp',label:'Power change %'},
@@ -44,10 +44,27 @@ $('#pl2').addEventListener('click',async e=>{
  if(b.dataset.rm){const k=b.dataset.rm;
   if(!confirm(`Remove “${nameOf(k)}” from all saved snapshots? Their history will be erased.`))return;
   for(const s of SN){const n=s.players.filter(p=>norm(p.name)!==k);if(n.length===s.players.length)continue;n.length?await putSnap({...s,players:n},false,`Removed player ${nameOf(k)}`):await delSnap(s.date);}
-  openP.delete(k);resetSel=true;renderPlayers();}
+  openP.delete(k);resetSel=true;renderPlayers();window.dispatchEvent(new Event('datachanged'));}
  else if(b.dataset.ren){const k=b.dataset.ren,old=nameOf(k),nn=(prompt('New name',old)||'').trim();
   if(!nn||nn===old)return;
   if(norm(nn)!==k&&SN.some(s=>s.players.some(p=>norm(p.name)===norm(nn)))){alert('Another player already has that name.');return;}
   const L=SN[SN.length-1];addAliases(L,[[old,nn]]); // future reads of the old name become the new one
   for(const s of SN){let c=s===L;s.players.forEach(p=>{if(norm(p.name)===k){p.name=nn;c=true;}});if(c)await putSnap(s,false,`Renamed ${old} → ${nn}`);}
-  openP.delete(k);openP.add(norm(nn));resetSel=true;renderPlayers();}});
+  openP.delete(k);openP.add(norm(nn));resetSel=true;renderPlayers();window.dispatchEvent(new Event('datachanged'));}});
+
+/* ---------- charts ---------- */
+function lineChart(title,pts){
+ if(pts.length<2)return `<div class="mu ch">${title}: needs at least 2 snapshots</div>`;
+ const W=320,H=130,L=6,R=6,T=10,B=18,vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),rg=(mx-mn)||1;
+ const x=i=>L+i*(W-L-R)/(pts.length-1),y=v=>T+(H-T-B)*(1-(v-mn)/rg);
+ const d=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.v).toFixed(1)).join(' ');
+ const area=d+` L${x(pts.length-1).toFixed(1)} ${H-B} L${x(0).toFixed(1)} ${H-B} Z`;
+ const f=pts[0],l=pts[pts.length-1],c=l.v-f.v;
+ return `<div class="ch"><div class="mu"><b style="color:var(--tx)">${title}</b> ${short(f.v)} → ${short(l.v)} ${dl(c,(c>0?'+':'')+short(c))}</div>
+ <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${title} over time">
+ ${[0,.5,1].map(t=>`<line x1="${L}" x2="${W-R}" y1="${(T+(H-T-B)*t).toFixed(1)}" y2="${(T+(H-T-B)*t).toFixed(1)}" stroke="var(--bd)" stroke-width="1"/>`).join('')}
+ <path d="${area}" fill="var(--ac)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round"/>
+ ${pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" fill="var(--card)" stroke="var(--ac)" stroke-width="2"><title>${p.d}: ${fmt(p.v)}</title></circle>`).join('')}
+ <text x="${L}" y="${H-4}" font-size="10" fill="var(--mu)">${f.d}</text><text x="${W-R}" y="${H-4}" font-size="10" text-anchor="end" fill="var(--mu)">${l.d}</text></svg></div>`;}
+const pSeries=(n,k)=>SN.map(s=>{const q=s.players.find(p=>norm(p.name)===norm(n));return q&&Number.isFinite(q[k])?{d:s.date,v:q[k]}:null;}).filter(Boolean);
+const playerCharts=n=>lineChart('Power',pSeries(n,'power'))+lineChart('Kills',pSeries(n,'kills'));

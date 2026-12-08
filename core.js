@@ -65,7 +65,7 @@ function addAliases(s,pairs){const at=new Date().toISOString();
 const pref=(k,def)=>{try{const v=localStorage.getItem('at_'+k);return v==null?def:JSON.parse(v);}catch(e){return def;}};
 const setPref=(k,v)=>{try{localStorage.setItem('at_'+k,JSON.stringify(v));}catch(e){}};
 
-/* ---------- sorting (used by Compare and Players) ----------
+/* ---------- sorting (used by Manage > Players) ----------
    state = {k: column key, d: -1 high→low / 1 low→high}. Blank values always go last. */
 function sortRows(rows,k,d){return rows.sort((x,y)=>{const u=x[k],v=y[k];
  if(typeof u==='string'||typeof v==='string')return d*String(u??'').localeCompare(String(v??''),undefined,{sensitivity:'base'});

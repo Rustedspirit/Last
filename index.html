@@ -1,142 +1,237 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#11151c">
-<title>Alliance Tracker</title>
+<meta name="theme-color" content="#0b0e13">
+<title>Last Z Alliance Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Inter:wght@400;500;600;700&family=Saira+Condensed:wght@600;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Space+Grotesk:wght@500;700&display=swap">
 <!--
-  Alliance Tracker. This page is only the layout. The app lives in separate files:
-    style.css   look and colours
-    core.js     shared helpers, on-device storage, sort controls
-    sync.js     GitHub cloud sync (private data repo) and the public view
-    ocr.js      reading the Details screen (reading areas live here)
-    rank.js     reading the Ranking screen (Power / Kills tabs)
-    members.js  reading the Members screen in Arena Power mode (arena 1v1)
-    import.js   Import tab: name matching, review, save
-    compare.js  Compare tab
-    players.js  Players tab
-    data.js     Data tab
-    app.js      tabs and start-up
+  Alliance dashboard (the whole app). This page is only the layout. The app lives in separate files next to it:
+    dashboard.css  look and colours
+    core.js        shared helpers, on-device storage, sort controls, learned names
+    sync.js        Player login, cloud sync with the private data repo, public.json
+    ocr.js         reading the Details screen        rank.js     reading the Ranking screen
+    members.js     reading the Members screen (arena 1v1)
+    import.js      Manage > Upload: name matching, review, save
+    players.js     Manage > Players: rename, remove, charts
+    data.js        Manage > Data: snapshots, change log, sync settings, alliance password, backup
+    manage.js      the Manage section and setup links
+    dashboard.js   the dashboard sections
+  Visitors see public.json. Logged-in players see the synced data, can pick compare dates, see Arena power and use Manage.
   To update one part, replace only that file. Each page load fetches fresh copies.
+  dashboard.html only forwards old links to this page.
 -->
 <script>
-(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='style.css?v='+Date.now();document.head.appendChild(l);})();
+(function(){var l=document.createElement('link');l.rel='stylesheet';l.href='dashboard.css?v='+Date.now();document.head.appendChild(l);})();
 </script>
-</head><body>
-<header class="top">
- <div class="brand">
-  <div class="logo" aria-hidden="true">AT</div>
-  <div><div class="title">Alliance Tracker</div><div class="sub" id="subline">Last Z alliance stats</div></div>
+</head>
+<body>
+<header class="game">
+ <div class="wrap gh">
+  <svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="15" fill="none" stroke="#f59e0b" stroke-width="3"/><circle cx="24" cy="24" r="4" fill="#f59e0b"/><path d="M24 2v12M24 34v12M2 24h12M34 24h12" stroke="#f59e0b" stroke-width="3"/></svg>
+  <div class="gtx"><p class="gt">Last Z: Survival Shooter</p><p class="ga">Alliance dashboard · stats for every player</p></div>
+  <div class="acts"><span class="whop" id="whop" hidden></span><button class="syncpill" id="syncpill" title="Sync now" hidden><span class="dot"></span><span id="synctx">Connected</span></button><a class="hbtn" href="#hq" id="hqbtn" hidden>Upload</a></div>
  </div>
- <div class="hdr-r"><a class="dashlink" href="dashboard.html">Dashboard</a>
- <button class="syncpill" id="syncpill" title="Sync now"><span class="dot"></span><span id="synctx">Local only</span></button></div>
 </header>
-<nav class="tabs" role="tablist">
- <button data-t="compare" class="on">Compare</button>
- <button data-t="players">Players</button>
- <button data-t="import">Import</button>
- <button data-t="data">Data</button>
+<details class="lockbox" id="lockcard" hidden>
+ <summary>Player login</summary>
+ <div class="lockin">
+  <p>Log in to pick compare dates, see Arena power, and upload or fix data. Enter the alliance password once and this phone stays logged in.</p>
+  <input id="lockname" placeholder="Your name (shown on your changes)" maxlength="30" autocomplete="nickname">
+  <input id="lockpw" type="password" placeholder="Alliance password" autocomplete="current-password">
+  <button id="lockgo">Log in</button>
+  <p id="lockmsg" role="status"></p>
+ </div>
+</details>
+<nav class="nav scroll" aria-label="Sections">
+ <a href="#overview">Dashboard</a><a href="#movers">Front line</a><a href="#mix">Base build</a><a href="#kills">Kill feed</a><a href="#arena-power" id="apnav" hidden>Arena power</a><a href="#players">Players</a><a href="#hq" id="hqnav" hidden>Manage</a>
 </nav>
-<main>
-<details class="card lock" id="lockcard" hidden><summary>🔒 Player login (to upload or change data)</summary>
- <p class="mu">Anyone can view and compare. To upload or change data, enter the alliance password once. After that this device syncs by itself.</p>
- <div class="row"><input id="lockname" placeholder="Your name (shown on your changes)" style="flex:1" maxlength="30" autocomplete="nickname"></div>
- <div class="row"><input id="lockpw" type="password" placeholder="Alliance password" style="flex:1" autocomplete="current-password"><button class="p" id="lockgo">Log in</button></div>
- <div class="mu" id="lockmsg"></div></details>
 
-<section id="import">
- <div class="card">
-  <div class="ch-h"><h2>1. Pick a screen recording, screenshots, or both</h2></div>
-  <p class="mu">Record with the built-in iPhone recorder. Pause 1–2 seconds on each player’s Details screen. Or pick screenshots of that screen, many at once.</p>
-  <p class="mu"><b>Ranking screens work too:</b> screenshots of the alliance Ranking list on the <b>Power</b> or <b>Kills</b> tab, or a recording scrolling slowly down each tab. They give name plus power or kills (no categories). Mix them with Details screens if you like.</p>
-  <p class="mu"><b>Arena power:</b> screenshots of the alliance <b>Members</b> screen with the switch at the top right on <b>Arena Power</b>, or a recording scrolling slowly down it. They give each player’s arena 1v1 power. Only logged-in players see arena power.</p>
-  <div class="row"><input type="file" id="vid" accept="video/*,image/*" multiple></div>
-  <div class="row"><label class="fld">Snapshot date <input type="date" id="date"></label></div>
-  <div class="row"><button class="p" id="go">Process files</button></div>
-  <progress id="prog" value="0" max="1" hidden></progress>
-  <div class="mu" id="stat"></div>
- </div>
- <div id="review" hidden>
-  <div class="card"><div class="ch-h"><h2>2. Review</h2><span class="mu" id="sum"></span></div>
-   <p class="mu">Flagged players are listed first. Fix anything wrong, remove duplicates, then save.</p>
-   <div class="row"><button class="p" id="save">Save snapshot</button></div></div>
-  <div id="plist"></div>
- </div>
-</section>
-
-<section id="compare" class="on">
- <div class="card">
-  <div class="row"><label class="fld">From <select id="sa"></select></label><label class="fld">To <select id="sb"></select></label></div>
-  <div class="mu" id="cmsg"></div>
- </div>
- <div class="kpis" id="ckpi" hidden></div>
- <div class="card" id="cbox" hidden>
-  <div class="toolbar">
-   <input id="csearch" type="search" placeholder="Search players" autocapitalize="off" autocorrect="off">
-   <div class="seg" id="cview"><button data-v="tot" class="on">Totals</button><button data-v="cat">Categories</button></div>
+<!-- 1 · Dashboard (HUD style): totals and the power trend -->
+<section class="band cmd" id="overview">
+ <div class="wrap">
+  <div class="cmdtop">
+   <div>
+    <h1 id="headline">Alliance power</h1>
+    <p class="sub" id="subline"></p>
+   </div>
+   <div>
+    <div class="pick" id="pick">
+     <label for="da">From</label><select id="da"></select>
+     <label for="db">To</label><select id="db"></select>
+    </div>
+    <p class="pnote" id="pnote"></p>
+   </div>
   </div>
-  <div id="csort"></div>
-  <div class="tw" id="ctab"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="fig" id="trend"><svg aria-label="Total alliance power at each snapshot"></svg></div>
  </div>
- <div class="card" id="cextra" hidden></div>
- <div class="card" id="cteam" hidden></div>
 </section>
 
-<section id="players">
- <div class="card">
-  <div class="toolbar"><input id="psearch" type="search" placeholder="Search players" autocapitalize="off" autocorrect="off"><span class="mu" id="pcount"></span></div>
-  <div id="psort"></div>
-  <div class="mu small">Change = the player’s last two snapshots. Tap a player for charts, rename or remove.</div>
- </div>
- <div class="card tw" id="pl2"></div>
-</section>
-
-<section id="data">
- <div class="card"><h2>Saved snapshots</h2><div id="snaps" class="mu"></div></div>
- <div class="card"><h2>Cloud sync</h2>
-  <div id="syncon" hidden><div class="row"><span style="flex:1">✓ Connected to the private alliance data<span id="syncmode"></span></span><button class="g" id="ghnow">Sync now</button></div>
-   <div class="row" id="whorow"><span style="flex:1" class="mu">Your changes are signed as <b id="whoname" style="color:var(--tx)"></b></span><button class="g" id="whoedit">Change name</button></div></div>
-  <div id="syncoff" hidden>
-   <p class="mu">Paste the setup link you were sent to connect this device to the private alliance data.</p>
-   <div class="row"><input id="ghlink" placeholder="Paste setup link" style="flex:1" autocapitalize="off" autocorrect="off" autocomplete="off"><button class="p" id="ghlinkgo">Connect</button></div>
+<!-- 2 · Front line (field report style): biggest gains and losses -->
+<section class="band news" id="movers">
+ <div class="wrap">
+  <p class="tag"><span class="stamp">Field report</span></p>
+  <div class="newshead">
+   <h2 id="mvhead">Front line</h2>
+   <div class="seg" role="group" aria-label="Measure">
+    <button id="mvp" aria-pressed="true">Power</button><button id="mvk" aria-pressed="false">Kills</button>
+   </div>
   </div>
-  <div class="mu" id="ghstat"></div>
-  <details id="ghadv"><summary>Sync settings</summary>
-   <p class="mu">Player data lives in a private GitHub repo. The token is kept on this device only and is never put in the public site.</p>
-   <div class="row"><input id="ghrepo" style="flex:1" autocapitalize="off" autocorrect="off"></div>
-   <div class="row"><input id="ghtok" type="password" style="flex:1" autocomplete="off"></div>
-   <label class="chk"><input type="checkbox" id="ghro"> View only on this device (download, never upload). Use with a read-only token.</label>
-   <div class="row"><button class="p" id="ghsave">Save &amp; sync now</button><button class="g danger" id="ghoff">Disconnect</button></div>
-   <div class="sep"></div>
-   <h2>Alliance password</h2>
-   <p class="mu">Lets others unlock the data by typing a password, so nobody needs your token. First make a separate token just for the alliance (Contents: Read and write, only Last_data). Paste it here with a password of at least 10 characters, tap Create, then upload the downloaded <b>unlock.json</b> to the public repo next to index.html.</p>
-   <div class="row"><input id="pwtok" type="password" placeholder="Alliance token (not your own)" style="flex:1" autocomplete="off"></div>
-   <div class="row"><input id="pw1" type="password" placeholder="Alliance password" style="flex:1" autocomplete="new-password"><input id="pw2" type="password" placeholder="Repeat password" style="flex:1" autocomplete="new-password"></div>
-   <div class="row"><button class="g" id="pwmake">Create unlock.json</button></div>
-   <div class="mu" id="pwmsg"></div>
-   <div class="sep"></div>
-   <h2>Make a setup link</h2>
-   <p class="mu">Connects another device, or a player, in one tap. Paste a token made for that person, or leave it empty to use this device's token (for your own other devices). The link works like a password: send it privately.</p>
-   <div class="row"><input id="lktok" type="password" placeholder="Token for this person (optional)" style="flex:1" autocomplete="off"></div>
-   <label class="chk"><input type="checkbox" id="lkro"> View only link</label>
-   <div class="row"><button class="g" id="lkmake">Make link</button><button class="g" id="lkcopy" hidden>Copy link</button></div>
-   <textarea id="lkout" readonly rows="3" hidden></textarea>
-  </details></div>
- <div class="card"><h2>Backup</h2>
-  <p class="mu">Browser storage can be cleared by the phone. Export after each import and keep the file somewhere safe.</p>
-  <div class="row"><button class="g" id="exp">Export backup (JSON)</button>
-  <input type="file" id="imp" accept=".json"></div></div>
- <div class="mu small center" id="ver"></div>
+  <div class="cols">
+   <div><h3>Biggest gains</h3><div id="gains" class="bars"></div></div>
+   <div><h3>Biggest losses</h3><div id="drops" class="bars"></div></div>
+  </div>
+ </div>
 </section>
-</main>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<!-- 3 · Base build (blueprint style): the five power categories -->
+<section class="band blue" id="mix">
+ <div class="wrap">
+  <h2 id="mixhead">Base build</h2>
+  <div class="stackbar" id="stackbar"></div>
+  <div class="cats" id="cats"></div>
+ </div>
+</section>
+
+<!-- 4 · Kill feed: kills podium and top 10 -->
+<section class="band arena" id="kills">
+ <div class="wrap">
+  <h2 id="killhead">Kill feed</h2>
+  <div class="podium" id="podium"></div>
+  <h3>Top killers overall</h3>
+  <ol class="ranks" id="ranks"></ol>
+ </div>
+</section>
+
+<!-- 5 · Arena power (versus screen style): 1v1 row and 3v3 row. Logged-in players only -->
+<section class="band ap" id="arena-power" hidden>
+ <div class="wrap">
+  <p class="tag"><span class="only">Logged-in players only</span></p>
+  <h2 id="aphead">Arena power</h2>
+  <div class="aprow v1" id="ap1"></div>
+  <div class="aprow v3" id="ap3"></div>
+  <!-- 3v3 is typed in by logged-in players: three formations F1, F2, F3; the total is their sum -->
+  <details class="ap3ed" id="ap3ed" hidden>
+   <summary>Add or edit 3v3 power</summary>
+   <p class="note" id="ap3date"></p>
+   <div class="ap3f">
+    <label class="wide">Player <input id="e3n" list="e3list" autocomplete="off" placeholder="Name"></label>
+    <datalist id="e3list"></datalist>
+    <label>F1 <input id="e3f1" autocomplete="off" placeholder="e.g. 85.2M"></label>
+    <label>F2 <input id="e3f2" autocomplete="off"></label>
+    <label>F3 <input id="e3f3" autocomplete="off"></label>
+   </div>
+   <p class="ap3tot">Total power: <b class="num" id="e3tot">–</b></p>
+   <div class="ap3btn"><button id="e3save">Save</button><button id="e3del">Remove 3v3</button></div>
+   <p class="note" id="e3msg"></p>
+  </details>
+ </div>
+</section>
+
+<!-- 6 · Players (squad sheet style): full sortable list -->
+<section class="band sheet" id="players">
+ <div class="wrap">
+  <div class="sheethead">
+   <h2 id="playershead">Players</h2>
+   <input id="q" type="search" placeholder="Search a name" autocomplete="off">
+  </div>
+  <div class="scroll"><table id="tbl"><thead><tr>
+   <th data-k="name">Name</th><th data-k="power">Power</th><th data-k="dp">Change</th><th data-k="kills">Kills</th><th data-k="dk">Change</th>
+  </tr></thead><tbody></tbody></table></div>
+  <p class="note" id="left"></p>
+ </div>
+</section>
+
+<!-- 7 · Manage (ops console style): upload screenshots, fix players, data and sync. Logged-in players only -->
+<section class="band hq" id="hq" hidden>
+ <div class="wrap">
+  <p class="tag"><span class="only">Logged-in players only</span></p>
+  <h2>Manage</h2>
+  <div class="hqtabs" id="hqtabs" role="group" aria-label="Manage">
+   <button data-t="import" aria-pressed="true">Upload</button><button data-t="players" aria-pressed="false">Players</button><button data-t="data" aria-pressed="false">Data</button>
+  </div>
+
+  <div class="pane" data-t="import">
+   <div class="card">
+    <h3>1. Pick a screen recording, screenshots, or both</h3>
+    <p class="mu">Record with the built-in iPhone recorder. Pause 1–2 seconds on each player’s Details screen. Or pick screenshots of that screen, many at once.</p>
+    <p class="mu"><b>Ranking screens work too:</b> screenshots of the alliance Ranking list on the <b>Power</b> or <b>Kills</b> tab, or a recording scrolling slowly down each tab. They give name plus power or kills (no categories). Mix them with Details screens if you like.</p>
+    <p class="mu"><b>Arena power:</b> screenshots of the alliance <b>Members</b> screen with the switch at the top right on <b>Arena Power</b>, or a recording scrolling slowly down it. They give each player’s arena 1v1 power. Only logged-in players see arena power.</p>
+    <div class="row"><input type="file" id="vid" accept="video/*,image/*" multiple></div>
+    <div class="row"><label class="fld">Snapshot date <input type="date" id="date"></label></div>
+    <div class="row"><button class="p" id="go">Process files</button></div>
+    <progress id="prog" value="0" max="1" hidden></progress>
+    <div class="mu" id="stat"></div>
+   </div>
+   <div id="review" hidden>
+    <div class="card"><div class="ch-h"><h3>2. Review</h3><span class="mu" id="sum"></span></div>
+     <p class="mu">Flagged players are listed first. Fix anything wrong, remove duplicates, then save.</p>
+     <div class="row"><button class="p" id="save">Save snapshot</button></div></div>
+    <div id="plist"></div>
+   </div>
+  </div>
+
+  <div class="pane" data-t="players" hidden>
+   <div class="card">
+    <div class="toolbar"><input id="psearch" type="search" placeholder="Search players" autocapitalize="off" autocorrect="off"><span class="mu" id="pcount"></span></div>
+    <div id="psort"></div>
+    <div class="mu small">Everyone ever saved. Change = the player’s last two snapshots. Tap a player for charts, rename or remove. A rename also teaches the reader the new name.</div>
+   </div>
+   <div class="card tw" id="pl2"></div>
+  </div>
+
+  <div class="pane" data-t="data" hidden>
+   <div class="card"><h3>Saved snapshots</h3><div id="snaps" class="mu"></div></div>
+   <div class="card"><h3>Cloud sync</h3>
+    <div id="syncon" hidden><div class="row"><span style="flex:1">✓ Connected to the private alliance data<span id="syncmode"></span></span><button class="g" id="ghnow">Sync now</button></div>
+     <div class="row" id="whorow"><span style="flex:1" class="mu">Your changes are signed as <b id="whoname" class="hi"></b></span><button class="g" id="whoedit">Change name</button></div></div>
+    <div id="syncoff" hidden>
+     <p class="mu">Paste the setup link you were sent to connect this device to the private alliance data.</p>
+     <div class="row"><input id="ghlink" placeholder="Paste setup link" style="flex:1" autocapitalize="off" autocorrect="off" autocomplete="off"><button class="p" id="ghlinkgo">Connect</button></div>
+    </div>
+    <div class="mu" id="ghstat"></div>
+    <details id="ghadv"><summary>Sync settings</summary>
+     <p class="mu">Player data lives in a private GitHub repo. The token is kept on this device only and is never put in the public site.</p>
+     <div class="row"><input id="ghrepo" style="flex:1" autocapitalize="off" autocorrect="off"></div>
+     <div class="row"><input id="ghtok" type="password" style="flex:1" autocomplete="off"></div>
+     <label class="chk"><input type="checkbox" id="ghro"> View only on this device (download, never upload). Use with a read-only token.</label>
+     <div class="row"><button class="p" id="ghsave">Save &amp; sync now</button><button class="g danger" id="ghoff">Disconnect</button></div>
+     <div class="sep"></div>
+     <h3>Alliance password</h3>
+     <p class="mu">Lets others unlock the data by typing a password, so nobody needs your token. First make a separate token just for the alliance (Contents: Read and write, only Last_data). Paste it here with a password of at least 10 characters, tap Create, then upload the downloaded <b>unlock.json</b> to the public repo next to index.html.</p>
+     <div class="row"><input id="pwtok" type="password" placeholder="Alliance token (not your own)" style="flex:1" autocomplete="off"></div>
+     <div class="row"><input id="pw1" type="password" placeholder="Alliance password" style="flex:1" autocomplete="new-password"><input id="pw2" type="password" placeholder="Repeat password" style="flex:1" autocomplete="new-password"></div>
+     <div class="row"><button class="g" id="pwmake">Create unlock.json</button></div>
+     <div class="mu" id="pwmsg"></div>
+     <div class="sep"></div>
+     <h3>Make a setup link</h3>
+     <p class="mu">Connects another device, or a player, in one tap. Paste a token made for that person, or leave it empty to use this device's token (for your own other devices). The link works like a password: send it privately.</p>
+     <div class="row"><input id="lktok" type="password" placeholder="Token for this person (optional)" style="flex:1" autocomplete="off"></div>
+     <label class="chk"><input type="checkbox" id="lkro"> View only link</label>
+     <div class="row"><button class="g" id="lkmake">Make link</button><button class="g" id="lkcopy" hidden>Copy link</button></div>
+     <textarea id="lkout" readonly rows="3" hidden></textarea>
+    </details></div>
+   <div class="card"><h3>Backup</h3>
+    <p class="mu">Browser storage can be cleared by the phone. Export after each import and keep the file somewhere safe.</p>
+    <div class="row"><button class="g" id="exp">Export backup (JSON)</button>
+    <input type="file" id="imp" accept=".json"></div></div>
+   <div class="mu small center" id="ver"></div>
+  </div>
+ </div>
+</section>
+
 <script>
-// Loads the app files in order. Date.now() makes the phone fetch the newest copy every time.
-(function(){var v=Date.now();['core','sync','ocr','rank','members','import','compare','players','data','app'].forEach(function(n){
+// Loads the app files in order. Date.now() fetches the newest copy every time.
+// The text reader (tesseract.js) is loaded only when a logged-in player opens Manage > Upload.
+(function(){var v=Date.now();['core','sync','ocr','rank','members','import','players','data','manage','dashboard'].forEach(function(n){
  var s=document.createElement('script');s.src=n+'.js?v='+v;s.async=false;
- s.onerror=function(){document.body.insertAdjacentHTML('afterbegin','<div class="err">Could not load '+n+'.js. Check that it was uploaded next to index.html.</div>');};
+ s.onerror=function(){document.body.insertAdjacentHTML('afterbegin','<p style="background:#b91c1c;color:#fff;margin:0;padding:12px 16px">Could not load '+n+'.js. Check that it was uploaded next to index.html.</p>');};
  document.body.appendChild(s);});})();
 </script>
-</body></html>
+</body>
+</html>
