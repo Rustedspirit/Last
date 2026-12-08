@@ -1,6 +1,7 @@
 /* dashboard.js: draws the six dashboard sections from snapshots shaped like public.json:
    {snaps:[{date:'2026-11-29',players:[{name,power,kills,cats:[Structure,Tech,Troop,Hero,Mod Vehicle],arena1v1,arena3v3}]}]}
-   arena1v1 and arena3v3 (arena power) are optional: the app does not record them yet.
+   arena1v1 and arena3v3 (arena power) are optional and login-only. arena1v1 comes from the Members screen
+   (members.js); arena3v3 is typed in here by logged-in players as three parts arena3v3f:[F1,F2,F3], total = F1+F2+F3.
    Strict mode keeps every name below inside this file, so it does not clash with core.js and sync.js. */
 'use strict';
 {
@@ -52,7 +53,7 @@ function diff(){
  const rows=B.players.map(p=>{const q=m.get(String(p.name).toLowerCase());
   return {name:p.name,power:num(p.power),kills:num(p.kills),cats:p.cats||null,dp:q&&num(p.power)!=null&&num(q.power)!=null?p.power-q.power:null,dk:q&&num(p.kills)!=null&&num(q.kills)!=null?p.kills-q.kills:null,
    dc:q&&p.cats&&q.cats?p.cats.map((c,i)=>c-q.cats[i]):null,isNew:!q,
-   a1:num(p.arena1v1),a3:num(p.arena3v3),da1:q&&num(p.arena1v1)!=null&&num(q.arena1v1)!=null?p.arena1v1-q.arena1v1:null,da3:q&&num(p.arena3v3)!=null&&num(q.arena3v3)!=null?p.arena3v3-q.arena3v3:null};});
+   a1:num(p.arena1v1),a3:num(p.arena3v3),f3:Array.isArray(p.arena3v3f)?p.arena3v3f:null,da1:q&&num(p.arena1v1)!=null&&num(q.arena1v1)!=null?p.arena1v1-q.arena1v1:null,da3:q&&num(p.arena3v3)!=null&&num(q.arena3v3)!=null?p.arena3v3-q.arena3v3:null};});
  const inB=new Set(B.players.map(p=>String(p.name).toLowerCase()));
  return {A,B,rows,left:A.players.filter(p=>!inB.has(String(p.name).toLowerCase()))};
 }
@@ -145,13 +146,42 @@ function apRow(D,k,label,el){
  if(!rows.length){el.innerHTML=`<div class="apm"><b>${label}</b></div><p class="empty">No ${label} arena power recorded on ${esc(day(D.B.date))}.</p>`;return null;}
  const tot=sum(rows,r=>r[k]),dt=sum(rows,r=>r[dk]);
  el.innerHTML=`<div class="apm"><b>${label}</b><span>Alliance total <strong class="num">${fmt(tot)}</strong> <span class="num ${cls(dt)}">${ia===ib?'':sg(dt)}</span> · ${rows.length} players</span></div>`
- +`<div class="apcards scroll">${rows.slice(0,10).map((r,i)=>`<div class="apc${i<3?' t'+(i+1):''}"><span class="r">#${i+1}</span><span class="n">${esc(r.name)}</span><b class="num">${fmt(r[k])}</b><span class="d num ${cls(r[dk])}">${r[dk]==null?'new':ia===ib?'':sg(r[dk])}</span></div>`).join('')}</div>`;
+ +`<div class="apcards scroll">${rows.slice(0,10).map((r,i)=>`<div class="apc${i<3?' t'+(i+1):''}"><span class="r">#${i+1}</span><span class="n">${esc(r.name)}</span><b class="num">${fmt(r[k])}</b>${k==='a3'&&r.f3?`<span class="f num">${r.f3.map((v,j)=>`F${j+1} ${fmt(v)}`).join(' · ')}</span>`:''}<span class="d num ${cls(r[dk])}">${r[dk]==null?'new':ia===ib?'':sg(r[dk])}</span></div>`).join('')}</div>`;
  return rows[0];
 }
 function arenaPower(D){
  $('#arena-power').hidden=$('#apnav').hidden=!showArena();if(!showArena())return;
  const t1=apRow(D,'a1','1v1',$('#ap1')),t3=apRow(D,'a3','3v3',$('#ap3'));
+ ed3(D);
  $('#aphead').textContent=t1&&t3?(t1.name===t3.name?`${t1.name} rules both 1v1 and 3v3`:`${t1.name} rules 1v1, ${t3.name} rules 3v3`):'Arena power';
+}
+
+// 3v3 editor: logged-in players with write access type F1, F2, F3 for one player on the shown date.
+// Saved into that date's snapshot on this phone, then synced to the private data repo (never public.json).
+function ed3(D){
+ const box=$('#ap3ed');box.hidden=!(APP&&real&&typeof canEdit==='function'&&canEdit());if(box.hidden)return;
+ $('#ap3date').textContent=`Saves to ${dayL(D.B.date)}. Type numbers in full or like the game shows them (85.2M).`;
+ $('#e3list').innerHTML=D.B.players.map(p=>`<option value="${esc(p.name)}">`).join('');
+}
+const e3vals=()=>['#e3f1','#e3f2','#e3f3'].map(id=>{const t=$(id).value.trim();return t?typedPower(t):null;});
+const e3total=()=>{const v=e3vals();$('#e3tot').textContent=v.every(x=>Number.isFinite(x))?fmt(v[0]+v[1]+v[2])+' ('+v.reduce((a,b)=>a+b,0).toLocaleString('en-US')+')':'–';};
+const e3player=()=>{const k=norm($('#e3n').value);return k?snaps[ib].players.find(p=>norm(p.name)===k):null;};
+if(APP){
+ ['#e3f1','#e3f2','#e3f3'].forEach(id=>$(id).addEventListener('input',e3total));
+ $('#e3n').addEventListener('change',()=>{const p=e3player(),f=p&&Array.isArray(p.arena3v3f)?p.arena3v3f:[];
+  ['#e3f1','#e3f2','#e3f3'].forEach((id,j)=>$(id).value=Number.isFinite(f[j])?f[j]:'');e3total();$('#e3msg').textContent=p?'':'New name: this adds the player to this date.';});
+ const save=async del=>{
+  const name=$('#e3n').value.trim();if(!name){$('#e3msg').textContent='Type a player name.';return;}
+  const v=e3vals();if(!del&&!v.every(x=>Number.isFinite(x)&&x>=0)){$('#e3msg').textContent='Enter F1, F2 and F3.';return;}
+  if(!needWho())return;
+  const date=snaps[ib].date,s=(await allSnaps()).find(x=>x.date===date);if(!s)return;
+  let p=s.players.find(q=>norm(q.name)===norm(name));
+  if(del){if(!p||!Number.isFinite(p.arena3v3)){$('#e3msg').textContent='No 3v3 saved for this player.';return;}delete p.arena3v3;delete p.arena3v3f;}
+  else{if(!p){p={name,power:NaN,kills:NaN,cats:null};s.players.push(p);}p.arena3v3=v[0]+v[1]+v[2];p.arena3v3f=v;}
+  await putSnap(s,false,`${del?'Removed':'Set'} 3v3 for ${p.name}`);
+  $('#e3msg').textContent=del?`Removed 3v3 for ${p.name}.`:`Saved: ${p.name} 3v3 total ${fmt(p.arena3v3)}.`;
+  await boot();};
+ $('#e3save').onclick=()=>save(false);$('#e3del').onclick=()=>save(true);
 }
 
 // 6 · Players
@@ -164,7 +194,7 @@ function playerTable(D){
  document.querySelectorAll('#tbl th').forEach(th=>{if(th.dataset.k===SK)th.setAttribute('aria-sort',sortD>0?'ascending':'descending');else th.removeAttribute('aria-sort');});
  $('#tbl tbody').innerHTML=rows.length?rows.map(r=>{const n=esc(r.name),o=open.has(r.name);
   return `<tr class="m" data-n="${n}" aria-expanded="${o}"><td><span class="rk">${rank.get(r.name)}.</span> ${n}${r.isNew?'<span class="badge">New</span>':''}</td><td class="num">${fmt(r.power)}</td><td class="num ${cls(r.dp)}">${sg(r.dp)}</td><td class="num">${fmt(r.kills)}</td><td class="num ${cls(r.dk)}">${sg(r.dk)}</td></tr>`
-  +(o?`<tr class="x"><td colspan="5">${r.cats?`<div class="cg">${CATS.map((c,i)=>`<span>${c}: <b class="num">${fmt(r.cats[i])}</b> <span class="num ${cls(r.dc&&r.dc[i])}">${r.dc?sg(r.dc[i]):''}</span></span>`).join('')}</div>`:'No categories: this player came from a ranking screen.'}${showArena()&&(r.a1!=null||r.a3!=null)?`<div class="cg" style="margin-top:6px"><span>Arena 1v1: <b class="num">${fmt(r.a1)}</b></span><span>Arena 3v3: <b class="num">${fmt(r.a3)}</b></span></div>`:''}</td></tr>`:'');}).join('')
+  +(o?`<tr class="x"><td colspan="5">${r.cats?`<div class="cg">${CATS.map((c,i)=>`<span>${c}: <b class="num">${fmt(r.cats[i])}</b> <span class="num ${cls(r.dc&&r.dc[i])}">${r.dc?sg(r.dc[i]):''}</span></span>`).join('')}</div>`:'No categories: this player came from a ranking screen.'}${showArena()&&(r.a1!=null||r.a3!=null)?`<div class="cg" style="margin-top:6px"><span>Arena 1v1: <b class="num">${fmt(r.a1)}</b></span><span>Arena 3v3: <b class="num">${fmt(r.a3)}</b>${r.f3?` (${r.f3.map((v,j)=>`F${j+1} ${fmt(v)}`).join(' + ')})`:''}</span></div>`:''}</td></tr>`:'');}).join('')
   :'<tr><td colspan="5" class="empty">No player matches that name.</td></tr>';
  $('#left').textContent=D.left.length?`Not on ${day(D.B.date)} (were on ${day(D.A.date)}): ${D.left.map(p=>p.name).join(', ')}`:'';
 }

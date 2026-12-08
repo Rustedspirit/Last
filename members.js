@@ -22,15 +22,6 @@ async function memMode(cv){
  const t=(await wName.recognize(crop(cv,MEM.label,0))).data.text;
  return /arena|na.{0,3}p[o0]w/i.test(t)?'arena':/power|members/i.test(t)?'other':null;}
 
-// "218.1M" -> 218100000. Returns NaN when the text has no such number.
-const UNIT={K:1e3,M:1e6,B:1e9};
-function arenaNum(t){
- t=String(t||'').replace(/(\d)[oO]/g,'$10').replace(/[oO](\d)/g,'0$1');
- let m=[...t.matchAll(/(\d{1,3})\s?[.,·]\s?(\d)\s?([KMB])/gi)].pop();
- if(m)return Math.round(parseFloat(m[1]+'.'+m[2])*UNIT[m[3].toUpperCase()]);
- m=[...t.matchAll(/(?:^|[^\d])(\d{2,4})\s?([KMB])\b/gi)].pop(); // dot not seen: 2181M is 218.1M
- if(m)return Math.round(parseInt(m[1],10)/10*UNIT[m[2].toUpperCase()]);
- return NaN;}
 // the gender icon before a name reads as junk like "©r", so drop it
 function cleanName(t){
  t=String(t||'').trim().replace(/\s+/g,' ');const icon=/^[^\p{L}\p{N}\s]/u.test(t);
