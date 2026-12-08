@@ -18,9 +18,11 @@ function memBtn(cv){
  let r=0,b=0,n=d.length/4;for(let i=0;i<d.length;i+=4){r+=d[i];b+=d[i+2];}
  return b/n>170&&(b-r)/n>40;}
 // 'arena' (Arena Power), 'personal' (Personal Power), 'other' for another mode, null when the label is not on screen
-async function memMode(cv){
- if(!memBtn(cv))return null;
- const t=(await wName.recognize(crop(cv,MEM.label,0))).data.text;
+// force=true reads the label even when the button colour check fails (single screenshots: phones can shift colours a little)
+let memLabel='';
+async function memMode(cv,force){
+ if(!force&&!memBtn(cv))return null;
+ const t=memLabel=(await wName.recognize(crop(cv,MEM.label,0))).data.text.trim();
  return /pers|rson|sonal/i.test(t)?'personal':/arena|na.{0,3}p[o0]w/i.test(t)?'arena':/power|members/i.test(t)?'other':null;}
 
 // the gender icon before a name reads as junk like "©r", so drop it
