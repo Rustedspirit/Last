@@ -1,9 +1,11 @@
-/* players.js: Manage > Players. Everyone ever seen, with search, sorting by change, charts, rename and remove.
-   Rename also teaches the importer the new name (see learned names in core.js). */
+/* players.js: Manage > Players. Everyone ever seen, with search, sorting by change, charts, rename, edit stats and remove.
+   Rename also teaches the importer the new name (see learned names in core.js).
+   Edit changes one player's numbers on one saved date: power, kills, the 5 power categories, arena 1v1 and 3v3 (F1-F3).
+   Arena numbers sync only to the private data repo (sync.js never puts them in public.json). */
 const pSt=pref('psort',{k:'power',d:-1});
 const P_OPTS=[{k:'power',label:'Total power'},{k:'kills',label:'Total kills'},{k:'dp',label:'Power change'},{k:'pp',label:'Power change %'},
  {k:'dk',label:'Kills change'},{k:'name',label:'Name'}];
-let openP=new Set(),pRows=[];
+let openP=new Set(),pRows=[],editP=null,editMsg=''; // editP: {key,date} of the player whose stats form is open
 const nameOf=k=>(SN.flatMap(s=>s.players).find(p=>norm(p.name)===k)||{}).name;
 
 async function renderPlayers(){
@@ -49,7 +51,7 @@ function drawPlayers(){
    <td>${short(p.power)}</td><td>${Number.isFinite(p.dp)?dl(p.dp,(p.dp>0?'+':'')+short(p.dp)):'<span class="mu">–</span>'}</td><td>${Number.isFinite(p.dk)?dl(p.dk):'<span class="mu">–</span>'}</td><td>${fmt(p.kills)}</td></tr>`+
    (openP.has(p.key)?`<tr class="det"><td colspan="6"><div class="dw"><b>${esc(p.name)}</b> · power ${fmt(p.power)} · kills ${fmt(p.kills)}${p.since?` · change since ${p.since}: ${fpct(p.pp)} power`:''}
     <div class="chs">${playerCharts(p.name)}</div>
-    <div class="row"><button class="g" data-ren="${esc(p.key)}">Rename</button><button class="g danger" data-rm="${esc(p.key)}">Remove player</button></div></div></td></tr>`:'')).join('')+'</tbody></table>'
+    <div class="row"><button class="g" data-ren="${esc(p.key)}">Rename</button><button class="g" data-ed="${esc(p.key)}">${editP&&editP.key===p.key?'Close edit':'Edit'}</button><button class="g danger" data-rm="${esc(p.key)}">Remove player</button></div>${editP&&editP.key===p.key?editHTML(p.key):''}</div></td></tr>`:'')).join('')+'</tbody></table>'
   :'<div class="mu center" style="padding:14px">No matches.</div>';}
 
 bindSort($('#psort'),$('#pl2'),pSt,'psort',()=>drawPlayers());
@@ -58,17 +60,63 @@ $('#pl2').addEventListener('click',async e=>{
  const b=e.target.closest('button'),tr=e.target.closest('tr.d');
  if(tr&&!b){const k=tr.dataset.k;openP.has(k)?openP.delete(k):openP.add(k);drawPlayers();return;}
  if(!b)return;
+ if(b.dataset.ed){const k=b.dataset.ed;editP=editP&&editP.key===k?null:{key:k,date:null};editMsg='';drawPlayers();return;}
+ if(b.dataset.esave){saveEdit();return;}
  if((b.dataset.rm||b.dataset.ren)&&!needWho())return;
  if(b.dataset.rm){const k=b.dataset.rm;
   if(!confirm(`Remove “${nameOf(k)}” from all saved snapshots? Their history will be erased.`))return;
   for(const s of SN){const n=s.players.filter(p=>norm(p.name)!==k);if(n.length===s.players.length)continue;n.length?await putSnap({...s,players:n},false,`Removed player ${nameOf(k)}`):await delSnap(s.date);}
-  openP.delete(k);resetSel=true;renderPlayers();window.dispatchEvent(new Event('datachanged'));}
+  openP.delete(k);if(editP&&editP.key===k)editP=null;resetSel=true;renderPlayers();window.dispatchEvent(new Event('datachanged'));}
  else if(b.dataset.ren){const k=b.dataset.ren,old=nameOf(k),nn=(prompt('New name',old)||'').trim();
   if(!nn||nn===old)return;
   if(norm(nn)!==k&&SN.some(s=>s.players.some(p=>norm(p.name)===norm(nn)))){alert('Another player already has that name.');return;}
   const L=SN[SN.length-1];addAliases(L,[[old,nn]]); // future reads of the old name become the new one
   for(const s of SN){let c=s===L;s.players.forEach(p=>{if(norm(p.name)===k){p.name=nn;c=true;}});if(c)await putSnap(s,false,`Renamed ${old} → ${nn}`);}
-  openP.delete(k);openP.add(norm(nn));resetSel=true;renderPlayers();window.dispatchEvent(new Event('datachanged'));}});
+  if(editP&&editP.key===k)editP.key=norm(nn);openP.delete(k);openP.add(norm(nn));resetSel=true;renderPlayers();window.dispatchEvent(new Event('datachanged'));}});
+
+/* ---------- edit stats ----------
+   One player on one saved date. A blank box means "not recorded". Numbers can be typed in full or like the game shows them (85.2M).
+   Categories and 3v3 F1-F3 are all-or-nothing, so the dashboard never adds up half a set. */
+const EF=[['power','Power'],['kills','Kills'],...CATS.map((c,i)=>['c'+i,c]),['a1','Arena 1v1'],['f0','3v3 F1'],['f1','3v3 F2'],['f2','3v3 F3']];
+const editDates=k=>SN.filter(s=>s.players.some(p=>norm(p.name)===k)).map(s=>s.date);
+const editRec=(k,d)=>{const s=SN.find(x=>x.date===d);return s&&s.players.find(p=>norm(p.name)===k);};
+function editVals(p){const c=Array.isArray(p.cats)?p.cats:[],f=Array.isArray(p.arena3v3f)?p.arena3v3f:[],v={power:p.power,kills:p.kills,a1:p.arena1v1};
+ CATS.forEach((_,i)=>v['c'+i]=c[i]);[0,1,2].forEach(i=>v['f'+i]=f[i]);return v;}
+function editHTML(k){
+ const ds=editDates(k);if(!ds.length)return '';if(!editP.date||!ds.includes(editP.date))editP.date=ds[ds.length-1];
+ const v=editVals(editRec(k,editP.date)),box=(id,lab)=>`<div><label>${esc(lab)}</label><input class="v" id="ev_${id}" inputmode="decimal" autocomplete="off" value="${Number.isFinite(v[id])?v[id]:''}"></div>`;
+ return `<div class="edit" id="pedit"><h4>Edit stats</h4>
+  <div class="row"><label for="edate" class="mu">Date</label><select id="edate">${ds.map(d=>`<option${d===editP.date?' selected':''}>${d}</option>`).join('')}</select></div>
+  <div class="mu small">Type numbers in full or like the game shows them (85.2M). Leave a box empty if it was not recorded.</div>
+  <div class="cats">${box('power','Power')}${box('kills','Kills')}</div>
+  <div class="mu small" style="margin-top:8px">Power categories (all five or none) · sum <b id="ecsum">${short(CATS.reduce((a,_,i)=>a+(Number.isFinite(v['c'+i])?v['c'+i]:0),0))}</b></div>
+  <div class="cats">${CATS.map((c,i)=>box('c'+i,c)).join('')}</div>
+  <div class="mu small" style="margin-top:8px">Arena power (logged-in players only, never public)</div>
+  <div class="cats">${box('a1','Arena 1v1')}<div></div>${[0,1,2].map(i=>box('f'+i,'3v3 F'+(i+1))).join('')}</div>
+  <div class="row"><button class="g" data-esave="1">Save changes</button><span class="mu" id="emsg">${esc(editMsg)}</span></div></div>`;}
+$('#pl2').addEventListener('change',e=>{if(e.target.id==='edate'&&editP){editP.date=e.target.value;editMsg='';drawPlayers();}});
+$('#pl2').addEventListener('input',e=>{if(!/^ev_c\d$/.test(e.target.id))return;
+ const s=CATS.reduce((a,_,i)=>{const n=typedPower(($('#ev_c'+i)||{}).value);return a+(Number.isFinite(n)?n:0);},0);const o=$('#ecsum');if(o)o.textContent=short(s);});
+async function saveEdit(){
+ const msg=t=>{editMsg=t;const m=$('#emsg');if(m)m.textContent=t;};
+ const v={},bad=[];
+ for(const [id,lab] of EF){const t=($('#ev_'+id)||{}).value||'';v[id]=t.trim()?typedPower(t):null;if(t.trim()&&!(Number.isFinite(v[id])&&v[id]>=0))bad.push(lab);}
+ if(bad.length){msg(`Not a number: ${bad.join(', ')}.`);return;}
+ const cs=CATS.map((_,i)=>v['c'+i]),fs=[0,1,2].map(i=>v['f'+i]),all=a=>a.every(x=>x!=null),none=a=>a.every(x=>x==null);
+ if(!all(cs)&&!none(cs)){msg('Fill all five power categories, or leave all five empty.');return;}
+ if(!all(fs)&&!none(fs)){msg('Fill 3v3 F1, F2 and F3, or leave all three empty.');return;}
+ if(!needWho())return;
+ const {key,date}=editP,s=(await allSnaps()).find(x=>x.date===date),p=s&&s.players.find(q=>norm(q.name)===key);if(!p){msg('That date is no longer saved.');return;}
+ const old=editVals(p),changed=[],same=(a,b)=>(Number.isFinite(a)?a:null)===b;
+ if(!same(old.power,v.power))changed.push('power');if(!same(old.kills,v.kills))changed.push('kills');
+ if(CATS.some((_,i)=>!same(old['c'+i],cs[i])))changed.push('categories');if(!same(old.a1,v.a1))changed.push('arena 1v1');
+ if([0,1,2].some(i=>!same(old['f'+i],fs[i])))changed.push('3v3');
+ if(!changed.length){msg('Nothing changed.');return;}
+ p.power=v.power??NaN;p.kills=v.kills??NaN;p.cats=all(cs)?cs:null;delete p.powerApprox;
+ if(v.a1!=null)p.arena1v1=v.a1;else delete p.arena1v1;
+ if(all(fs)){p.arena3v3f=fs;p.arena3v3=fs[0]+fs[1]+fs[2];}else{delete p.arena3v3f;delete p.arena3v3;}
+ await putSnap(s,false,`Edited ${p.name} (${changed.join(', ')})`);
+ resetSel=true;editMsg=`Saved ${changed.join(', ')} for ${p.name} on ${date}.`;await renderPlayers();window.dispatchEvent(new Event('datachanged'));}
 
 /* ---------- charts ---------- */
 function lineChart(title,pts){
