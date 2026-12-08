@@ -62,9 +62,6 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 .cmdtop{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:end}
 .cmd .sub{margin:8px 0 0;color:#9aa6b4;max-width:60ch}
 .pick{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;min-width:240px}
-.pnote{margin:8px 0 0;font-size:14px;color:#9aa6b4;max-width:34ch}
-.pnote a{color:#fbbf24;font-weight:600}
-.pnote b{color:#eef2f6;white-space:nowrap}
 .pick label{font-size:14px;color:#9aa6b4}
 .pick select{min-height:44px;padding:0 10px;border-radius:8px;background:#1b212b;border:1px solid #333c4a;color:#eef2f6}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:1px;background:#2a313c;border:1px solid #2a313c;border-radius:12px;overflow:hidden;margin:24px 0}

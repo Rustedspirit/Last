@@ -205,8 +205,6 @@ $('#q').oninput=()=>playerTable(diff());
 function gate(){
  const ok=canPick();$('#pick').hidden=!ok;
  if(!ok){ib=snaps.length-1;ia=Math.max(0,snaps.length-2);}
- $('#pnote').innerHTML=!ok?`Comparing the latest two dates: <b>${esc(dayL(snaps[ia].date))}</b> to <b>${esc(dayL(snaps[ib].date))}</b>. <a href="#lockcard" id="pnlog">Log in</a> to pick other dates.`
-  :'';
 }
 function render(){gate();const D=diff();overview(D);movers(D);mix(D);arena(D);arenaPower(D);playerTable(D);}
 $('#da').onchange=e=>{ia=+e.target.value;render();};
@@ -252,7 +250,6 @@ async function login(){
   $('#lockgo').disabled=false;};
  $('#lockgo').onclick=go;$('#lockpw').onkeydown=e=>{if(e.key==='Enter')go();};
 }
-document.addEventListener('click',e=>{if(e.target.id==='pnlog'){e.preventDefault();const l=$('#lockcard');if(!l.hidden){l.open=true;l.scrollIntoView({behavior:'smooth'});$('#lockname').focus();}}});
 // a sync that downloaded new snapshots: redraw with them
 addEventListener('datachanged',()=>{if(loggedIn())boot();});
 window.dashWho=showWho; // manage.js updates the name in the header after Change name
