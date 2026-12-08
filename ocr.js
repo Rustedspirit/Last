@@ -76,7 +76,7 @@ async function processVideo(file,onProg,runs,rk,ar,st){
  const g=cv.getContext('2d',{willReadFrequently:true});
  let cur=null,rfp=null,mfp=null;const STEP=.5;
  for(let t=0;t<v.duration;t+=STEP){
-  onProg(t/v.duration,`Scanning ${Math.round(t)}s of ${Math.round(v.duration)}s · ${runs.length} players found${rk.length?` · ${rk.length} ranking rows read`:''}${ar.length?` · ${ar.length} arena power cards read`:''}`);
+  onProg(t/v.duration,`Scanning ${Math.round(t)}s of ${Math.round(v.duration)}s · ${runs.length} players found${rk.length?` · ${rk.length} ranking rows read`:''}${ar.length?` · ${ar.length} member cards read`:''}`);
   await seek(v,t);g.drawImage(v,0,0);
   const rb=rankBands(cv);
   if(rb.length>=3){cur=null;
@@ -87,9 +87,9 @@ async function processVideo(file,onProg,runs,rk,ar,st){
   if(!isDetails(cv)){cur=null;
    // Members screen in Arena Power mode: read it unless the list hasn't moved since the last frame
    const mode=await memMode(cv);if(mode)st.mem=mode;
-   if(st.mem!=='arena'){mfp=null;continue;}
+   if(st.mem!=='arena'&&st.mem!=='personal'){mfp=null;continue;}
    const fp=rankPrint(cv);if(mfp&&fpDiff(fp,mfp)<4)continue;
-   mfp=fp;await readMembers(cv,ar,mode==='arena');continue;}
+   mfp=fp;await readMembers(cv,ar,mode===st.mem,st.mem);continue;}
   mfp=null;
   const fp=fingerprint(cv);
   if(cur&&fpDiff(fp,cur.fp)<30){if(cur.done)continue;}
@@ -114,8 +114,8 @@ async function processImage(file,runs,rk,ar,st){
  if(!isDetails(cv)){
   // Members screen: the Arena Power label may be scrolled out of view, then the mode of the earlier file counts
   const mode=await memMode(cv);if(mode)st.mem=mode;
-  if(st.mem==='arena'){if(await readMembers(cv,ar,mode==='arena'))runs.pop();}
-  else if(!mode)st.later.push({cv,c}); // maybe a scrolled Members screen: read it if a later file shows Arena Power
+  if(st.mem==='arena'||st.mem==='personal'){if(await readMembers(cv,ar,mode===st.mem,st.mem))runs.pop();}
+  else if(!mode)st.later.push({cv,c}); // maybe a scrolled Members screen: read it if a later file shows the label
   return;}
  const r=await readNums(cv);if(!r.ok)return;
  c.okAll.push(r);c.name=(await wName.recognize(crop(cv,BOX.name,200))).data.text.trim().replace(/\s+/g,' ');
@@ -125,5 +125,5 @@ async function processFiles(files,onProg){
  for(let i=0;i<files.length;i++){const f=files[i],lab=`File ${i+1} of ${files.length}`;
   if(f.type.startsWith('video')||/\.(mp4|mov|m4v)$/i.test(f.name)){st.mem=null;await processVideo(f,(p,m)=>onProg((i+p)/files.length,`${lab}: ${m}`),runs,rk,ar,st);}
   else{onProg(i/files.length,`${lab}: reading screenshot`);await processImage(f,runs,rk,ar,st);}}
- if(st.mem==='arena')for(const {cv,c} of st.later)if(await readMembers(cv,ar,false))runs.splice(runs.indexOf(c),1);
- return mergeArena(mergeRank(aggregate(runs),rk),ar);}
+ if(st.mem==='arena'||st.mem==='personal')for(const {cv,c} of st.later)if(await readMembers(cv,ar,false,st.mem))runs.splice(runs.indexOf(c),1);
+ return mergeMembers(mergeRank(aggregate(runs),rk),ar);}
