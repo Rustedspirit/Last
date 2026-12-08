@@ -50,7 +50,7 @@ async function sync(){
   if(!c.ro)for(const l of local)if(l.pub&&!remote.has(l.date)){await tx('readwrite',s=>s.delete(l.date));down++;} // public copy only, not in the repo
   if(!c.ro){for(const l of local){if(l.pub||!(l.dirty||!l.sha||!remote.has(l.date)))continue;
    const last=(l.log||[]).slice(-1)[0];
-   const body={message:`Update ${l.date}`+(last?` by ${last.by}: ${last.what}`:''),content:b64e(JSON.stringify({date:l.date,players:l.players.map(({name,power,kills,cats})=>({name,power,kills,cats})),log:l.log||[]}))};
+   const body={message:`Update ${l.date}`+(last?` by ${last.by}: ${last.what}`:''),content:b64e(JSON.stringify({date:l.date,players:l.players.map(({name,power,kills,cats,arena1v1,arena3v3})=>({name,power,kills,cats,arena1v1,arena3v3})),log:l.log||[]}))}; // arena only goes to the private repo
    if(remote.has(l.date))body.sha=remote.get(l.date);
    const w=await ghApi(c,`data/${l.date}.json`,{method:'PUT',body:JSON.stringify(body)});
    if(!w.ok)throw new Error(w.status===404||w.status===403?'The token cannot write to this repo (needs Contents: read and write, or tick View only)':`Could not save ${l.date} (${w.status})`);
@@ -64,7 +64,8 @@ async function sync(){
  syncing=false;}
 
 /* ---------- public read-only copy ----------
-   Only name, power, kills and categories go public. Written only when it changed. */
+   Only name, power, kills and categories go public. Arena power (arena1v1/arena3v3) is login-only and never goes here.
+   Written only when it changed. */
 async function publish(c){
  try{
   const snaps=(await allSnaps()).filter(x=>!x.pub).map(x=>({date:x.date,players:x.players.map(({name,power,kills,cats})=>({name,power,kills,cats})),log:x.log||[]}));

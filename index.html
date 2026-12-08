@@ -12,6 +12,7 @@
     sync.js     GitHub cloud sync (private data repo) and the public view
     ocr.js      reading the Details screen (reading areas live here)
     rank.js     reading the Ranking screen (Power / Kills tabs)
+    members.js  reading the Members screen in Arena Power mode (arena 1v1)
     import.js   Import tab: name matching, review, save
     compare.js  Compare tab
     players.js  Players tab
@@ -49,6 +50,7 @@
   <div class="ch-h"><h2>1. Pick a screen recording, screenshots, or both</h2></div>
   <p class="mu">Record with the built-in iPhone recorder. Pause 1–2 seconds on each player’s Details screen. Or pick screenshots of that screen, many at once.</p>
   <p class="mu"><b>Ranking screens work too:</b> screenshots of the alliance Ranking list on the <b>Power</b> or <b>Kills</b> tab, or a recording scrolling slowly down each tab. They give name plus power or kills (no categories). Mix them with Details screens if you like.</p>
+  <p class="mu"><b>Arena power:</b> screenshots of the alliance <b>Members</b> screen with the switch at the top right on <b>Arena Power</b>, or a recording scrolling slowly down it. They give each player’s arena 1v1 power. Only logged-in players see arena power.</p>
   <div class="row"><input type="file" id="vid" accept="video/*,image/*" multiple></div>
   <div class="row"><label class="fld">Snapshot date <input type="date" id="date"></label></div>
   <div class="row"><button class="p" id="go">Process files</button></div>
@@ -132,7 +134,7 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 // Loads the app files in order. Date.now() makes the phone fetch the newest copy every time.
-(function(){var v=Date.now();['core','sync','ocr','rank','import','compare','players','data','app'].forEach(function(n){
+(function(){var v=Date.now();['core','sync','ocr','rank','members','import','compare','players','data','app'].forEach(function(n){
  var s=document.createElement('script');s.src=n+'.js?v='+v;s.async=false;
  s.onerror=function(){document.body.insertAdjacentHTML('afterbegin','<div class="err">Could not load '+n+'.js. Check that it was uploaded next to index.html.</div>');};
  document.body.appendChild(s);});})();
