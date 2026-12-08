@@ -131,7 +131,7 @@ async function checkLock(){
  if(GH()){$('#lockcard').hidden=true;return;}
  const u=await getUnlock();$('#lockcard').hidden=!u;if(!u)return;
  const go=async()=>{const pw=$('#lockpw').value,name=$('#lockname').value.trim().slice(0,30);
-  if(!name){$('#lockmsg').textContent='Enter your name. It is shown on every change you make.';return;}if(!pw)return;$('#lockgo').disabled=true;$('#lockmsg').textContent='Unlocking…';
+  if(!name){$('#lockmsg').textContent='Enter your username.';return;}if(!pw)return;$('#lockgo').disabled=true;$('#lockmsg').textContent='Unlocking…';
   if(await tryUnlock(u,pw,name)){$('#lockcard').hidden=true;$('#lockpw').value='';setMode();toast('Logged in. You can now upload and change data.');sync();}
   else $('#lockmsg').textContent='Wrong password.';
   $('#lockgo').disabled=false;};
