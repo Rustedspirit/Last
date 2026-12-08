@@ -1,6 +1,6 @@
 /* ocr.js: reads the player's Details screen (screenshots or screen recording) with tesseract.js.
    Reading areas (BOX) are measured on a 1179x2556 iPhone screenshot and scaled to each file.
-   Ranking screens (Power / Kills tabs) are read by rank.js. */
+   Ranking screens (Power / Kills tabs) are read by rank.js, the Members screen (Arena Power) by members.js. */
 // regions measured on a 1179x2556 screenshot; scaled to the video size
 const REF_W=1179,REF_H=2556;
 const BOX={name:[300,695,700,765],power:[375,780,640,830],kills:[720,780,935,830],
@@ -21,7 +21,9 @@ function crop(src,[x1,y1,x2,y2],thr,scale=3){
  g.drawImage(src,x1*sx,y1*sy,w,h,0,0,c.width,c.height);
  if(thr){const d=g.getImageData(0,0,c.width,c.height),p=d.data;
   // 'white': keep only near-white text (made black), everything else white
-  for(let i=0;i<p.length;i+=4){const v=thr==='white'?(Math.min(p[i],p[i+1],p[i+2])>thr_w?0:255):(.299*p[i]+.587*p[i+1]+.114*p[i+2])>thr?255:0;p[i]=p[i+1]=p[i+2]=v;}
+  // 'dark': keep only dark grey text (made black); coloured icons and light backgrounds become white
+  for(let i=0;i<p.length;i+=4){const mx=Math.max(p[i],p[i+1],p[i+2]),mn=Math.min(p[i],p[i+1],p[i+2]);
+   const v=thr==='white'?(mn>thr_w?0:255):thr==='dark'?(mx<125&&mx-mn<70?0:255):(.299*p[i]+.587*p[i+1]+.114*p[i+2])>thr?255:0;p[i]=p[i+1]=p[i+2]=v;}
   g.putImageData(d,0,0);}
  return c;}
 // cheap test: the gold name banner is only on the Details screen
@@ -65,16 +67,16 @@ function aggregate(runs){
   return {name:top(nc)[0]||'',img:e.img,power:e.r.power,kills,cats:e.r.cats,flag};});
  return {players,skipped};}
 
-async function processVideo(file,onProg,runs,rk){
+async function processVideo(file,onProg,runs,rk,ar,st){
  await initOCR();
  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
  const url=URL.createObjectURL(file);v.src=url;
  await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=()=>rej(new Error('Cannot read this video'));});
  const cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;
  const g=cv.getContext('2d',{willReadFrequently:true});
- let cur=null,rfp=null;const STEP=.5;
+ let cur=null,rfp=null,mfp=null;const STEP=.5;
  for(let t=0;t<v.duration;t+=STEP){
-  onProg(t/v.duration,`Scanning ${Math.round(t)}s of ${Math.round(v.duration)}s · ${runs.length} players found${rk.length?` · ${rk.length} ranking rows read`:''}`);
+  onProg(t/v.duration,`Scanning ${Math.round(t)}s of ${Math.round(v.duration)}s · ${runs.length} players found${rk.length?` · ${rk.length} ranking rows read`:''}${ar.length?` · ${ar.length} arena power cards read`:''}`);
   await seek(v,t);g.drawImage(v,0,0);
   const rb=rankBands(cv);
   if(rb.length>=3){cur=null;
@@ -82,7 +84,13 @@ async function processVideo(file,onProg,runs,rk){
    const fp=rankPrint(cv);if(rfp&&fpDiff(fp,rfp)<4)continue;
    if(await readRanking(cv,rk,rb))rfp=fp;else rfp=null;continue;}
   rfp=null;
-  if(!isDetails(cv)){cur=null;continue;}
+  if(!isDetails(cv)){cur=null;
+   // Members screen in Arena Power mode: read it unless the list hasn't moved since the last frame
+   const mode=await memMode(cv);if(mode)st.mem=mode;
+   if(st.mem!=='arena'){mfp=null;continue;}
+   const fp=rankPrint(cv);if(mfp&&fpDiff(fp,mfp)<4)continue;
+   mfp=fp;await readMembers(cv,ar,mode==='arena');continue;}
+  mfp=null;
   const fp=fingerprint(cv);
   if(cur&&fpDiff(fp,cur.fp)<30){if(cur.done)continue;}
   else{cur={fp,reads:[],okAll:[],done:false,rec:null,name:null,img:null,last:null};runs.push(cur);}
@@ -95,7 +103,7 @@ async function processVideo(file,onProg,runs,rk){
  URL.revokeObjectURL(url);
 }
 
-async function processImage(file,runs,rk){
+async function processImage(file,runs,rk,ar,st){
  await initOCR();
  const c={still:true,okAll:[],name:null,img:null};runs.push(c);
  let bmp;try{bmp=await createImageBitmap(file);}catch(e){return;}
@@ -103,13 +111,19 @@ async function processImage(file,runs,rk){
  cv.getContext('2d',{willReadFrequently:true}).drawImage(bmp,0,0);
  const rb=rankBands(cv);
  if(rb.length>=3){if(await readRanking(cv,rk,rb))runs.pop();return;}
- if(!isDetails(cv))return;
+ if(!isDetails(cv)){
+  // Members screen: the Arena Power label may be scrolled out of view, then the mode of the earlier file counts
+  const mode=await memMode(cv);if(mode)st.mem=mode;
+  if(st.mem==='arena'){if(await readMembers(cv,ar,mode==='arena'))runs.pop();}
+  else if(!mode)st.later.push({cv,c}); // maybe a scrolled Members screen: read it if a later file shows Arena Power
+  return;}
  const r=await readNums(cv);if(!r.ok)return;
  c.okAll.push(r);c.name=(await wName.recognize(crop(cv,BOX.name,200))).data.text.trim().replace(/\s+/g,' ');
  c.img=crop(cv,BOX.name,0,1).toDataURL('image/jpeg',.7);}
 async function processFiles(files,onProg){
- const runs=[],rk=[];
+ const runs=[],rk=[],ar=[],st={mem:null,later:[]};
  for(let i=0;i<files.length;i++){const f=files[i],lab=`File ${i+1} of ${files.length}`;
-  if(f.type.startsWith('video')||/\.(mp4|mov|m4v)$/i.test(f.name))await processVideo(f,(p,m)=>onProg((i+p)/files.length,`${lab}: ${m}`),runs,rk);
-  else{onProg(i/files.length,`${lab}: reading screenshot`);await processImage(f,runs,rk);}}
- return mergeRank(aggregate(runs),rk);}
+  if(f.type.startsWith('video')||/\.(mp4|mov|m4v)$/i.test(f.name)){st.mem=null;await processVideo(f,(p,m)=>onProg((i+p)/files.length,`${lab}: ${m}`),runs,rk,ar,st);}
+  else{onProg(i/files.length,`${lab}: reading screenshot`);await processImage(f,runs,rk,ar,st);}}
+ if(st.mem==='arena')for(const {cv,c} of st.later)if(await readMembers(cv,ar,false))runs.splice(runs.indexOf(c),1);
+ return mergeArena(mergeRank(aggregate(runs),rk),ar);}

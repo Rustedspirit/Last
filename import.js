@@ -1,7 +1,10 @@
-/* import.js: Import tab. Name matching against the last snapshot, review screen, save. Players read from the Ranking screen (src:'rank') have no categories, so they need a name and power and/or kills. */
+/* import.js: Import tab. Name matching against the last snapshot, review screen, save. Players read from the Ranking screen (src:'rank') have no categories, so they need a name and power and/or kills.
+   Players read from the Members screen in Arena Power mode (src:'arena') bring arena1v1 (login-only, never in public.json). */
 let prevLeft=[];
-function matchAgainst(players,prev){
- players.forEach(p=>{p.flags=Array.isArray(p.flag)?p.flag:p.flag?[p.flag]:[];delete p.flag;});
+function matchAgainst(players,prev,learned){
+ players.forEach(p=>{p.flags=Array.isArray(p.flag)?p.flag:p.flag?[p.flag]:[];delete p.flag;
+  // p.read keeps what the OCR read; if it differs from the saved name, the correction is learned on save
+  p.read=p.name;const r=resolveName(learned||{},p.name);if(r!==p.name){p.learned=p.name;p.name=r;}});
  prevLeft=[];
  if(prev){
   const taken=new Set(),m=new Map();
@@ -29,16 +32,18 @@ $('#go').onclick=async()=>{
  try{
   const out=await processFiles(fs,(p,m)=>{$('#prog').value=p;$('#stat').textContent=m;});let players=out.players;
   const snaps=await allSnaps();const prev=[...snaps].reverse().find(s=>s.date<date);
-  pending=matchAgainst(players,prev);
-  $('#stat').textContent=`Done: ${pending.length} players read.`+(out.skipped?` ${out.skipped} screen(s) skipped (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`:'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
+  pending=matchAgainst(players,prev,learnedNames(snaps));
+  $('#stat').textContent=`Done: ${pending.length} players read.`+(out.arenaRows?` Arena power read from ${out.arenaRows} Members-screen card(s).`:'')+(out.skipped?` ${out.skipped} screen(s) skipped (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`:'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
   pending.sort((a,b)=>(b.flags.length+(b.need?2:0))-(a.flags.length+(a.need?2:0)));renderReview();
  }catch(e){$('#stat').textContent='Error: '+e.message;}
  $('#go').disabled=false;$('#prog').hidden=true;
 };
 const catSum=p=>(p.cats||[]).reduce((a,b)=>a+b,0);
 // ranking rows: only power and/or kills, nothing to cross-check
-const fromRank=p=>p.src==='rank'&&!(Array.isArray(p.cats)&&p.cats.some(Number.isFinite));
-const valid=p=>fromRank(p)?(Number.isFinite(p.power)||Number.isFinite(p.kills)):aligned(p);
+const fromRank=p=>(p.src==='rank'||p.src==='arena')&&!(Array.isArray(p.cats)&&p.cats.some(Number.isFinite));
+const valid=p=>fromRank(p)?(Number.isFinite(p.power)||Number.isFinite(p.kills)||Number.isFinite(p.arena1v1)):aligned(p);
+// arena power can be typed like the game shows it (218.1M) or in full
+const arenaIn=t=>{const v=arenaNum(t);return Number.isFinite(v)?v:toNum(t);};
 const aligned=p=>Array.isArray(p.cats)&&p.cats.length===5&&p.cats.every(Number.isFinite)&&Number.isFinite(p.power)&&Number.isFinite(p.kills)&&catSum(p)===p.power;
 function candidates(p){
  const used=new Set(pending.filter(x=>x!==p&&x.res&&x.res.from).map(x=>x.res.from));
@@ -60,10 +65,13 @@ function renderReview(){
   ${p.img?`<img src="${p.img}" alt="name">`:''}
   <div style="flex:1;min-width:0"><label>Name</label><input class="n" data-i="${i}" data-f="name" value="${esc(p.name)}">
   <div class="row"><div><label>Power</label><input class="v" inputmode="numeric" data-i="${i}" data-f="power" value="${Number.isFinite(p.power)?p.power:''}"></div>
-  <div><label>Kills</label><input class="v" inputmode="numeric" data-i="${i}" data-f="kills" value="${Number.isFinite(p.kills)?p.kills:''}"></div></div>
-  ${fromRank(p)?`<div class="mu">From the Ranking screen: only ${[Number.isFinite(p.power)&&'power',Number.isFinite(p.kills)&&'kills'].filter(Boolean).join(' and ')||'a name'} read. These numbers have no built-in check, so compare them with the screenshot.</div>`:`<div class="cats">${CATS.map((c,j)=>`<div><label>${c}</label><input class="v" inputmode="numeric" data-i="${i}" data-c="${j}" value="${Number.isFinite((p.cats||[])[j])?p.cats[j]:''}"></div>`).join('')}</div>
+  <div><label>Kills</label><input class="v" inputmode="numeric" data-i="${i}" data-f="kills" value="${Number.isFinite(p.kills)?p.kills:''}"></div>
+  ${p.src==='arena'||Number.isFinite(p.arena1v1)?`<div><label>Arena 1v1</label><input class="v" data-i="${i}" data-f="arena1v1" value="${Number.isFinite(p.arena1v1)?p.arena1v1:''}"></div>`:''}</div>
+  ${p.src==='arena'&&fromRank(p)?`<div class="mu">From the Members screen (Arena Power): arena 1v1 power, rounded like the game shows it. Only logged-in players see it. Compare it with the screenshot.</div>`
+  :fromRank(p)?`<div class="mu">From the Ranking screen: only ${[Number.isFinite(p.power)&&'power',Number.isFinite(p.kills)&&'kills'].filter(Boolean).join(' and ')||'a name'} read. These numbers have no built-in check, so compare them with the screenshot.</div>`:`<div class="cats">${CATS.map((c,j)=>`<div><label>${c}</label><input class="v" inputmode="numeric" data-i="${i}" data-c="${j}" value="${Number.isFinite((p.cats||[])[j])?p.cats[j]:''}"></div>`).join('')}</div>
   <div class="${aligned(p)?'pos':'flag'}">${aligned(p)?'✓ All 7 values line up (categories add up to total power)':`⚠ Categories add up to ${fmt(catSum(p))} but total power is ${fmt(p.power)}`}</div>`}
-  ${fromRank(p)&&!valid(p)?'<div class="flag">⚠ Enter power or kills</div>':''}
+  ${fromRank(p)&&!valid(p)?'<div class="flag">⚠ Enter power, kills or arena power</div>':''}
+  ${p.learned?`<div class="mu">Read as “${esc(p.learned)}”, corrected to the name learned earlier.</div>`:''}
   ${p.flags.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}
   ${askHTML(p,i)}
   <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('');
@@ -72,7 +80,7 @@ $('#plist').addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.pick!=null){pending[d.pick].pick=t.value;renderReview();return;}
  if(d.i==null)return;const p=pending[d.i];
  if(d.c!=null){p.cats=p.cats||[];p.cats[d.c]=toNum(t.value);renderReview();return;}
- if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():toNum(t.value);if(d.f!=='name')renderReview();});
+ if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():d.f==='arena1v1'?arenaIn(t.value):toNum(t.value);if(d.f!=='name')renderReview();});
 $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const d=bt.dataset;
  if(d.del!=null)pending.splice(d.del,1);
  else if(d.new!=null)pending[d.new].res='new';
@@ -86,15 +94,17 @@ $('#save').onclick=async()=>{
  const date=$('#date').value;
  if(pending.some(p=>p.need&&!p.res)){alert('For each name marked “not in the last snapshot”, choose new player or existing player.');return;}
  const bad=pending.filter(p=>!p.name||!valid(p));
- if(bad.length){alert(`${bad.length} player(s) are missing a name, or their values don’t line up (the 5 categories must add up to total power; ranking players need power or kills). Fix or remove them.`);return;}
+ if(bad.length){alert(`${bad.length} player(s) are missing a name, or their values don’t line up (the 5 categories must add up to total power; ranking and arena players need power, kills or arena power). Fix or remove them.`);return;}
  const all=await allSnaps(),old=all.find(s=>s.date===date);
  if(old&&!confirm(`A snapshot for ${date} already exists. Add these players to it? Players already in it get the new numbers; everyone else is kept.`))return;
  // players who changed their name: carry their history over to the new name
  const ren=pending.filter(p=>p.res&&p.res.mode==='changed');
  for(const s of all){if(s.date===date)continue;let c=false;
   s.players.forEach(q=>{const r=ren.find(p=>norm(p.res.from)===norm(q.name));if(r){q.name=r.name;c=true;}});if(c)await putSnap(s,false,'Renamed '+ren.map(p=>`${p.res.from} → ${p.name}`).join(', '));}
- const fresh=pending.map(({name,img,power,kills,cats})=>({name,img,power,kills,cats:Array.isArray(cats)&&cats.some(Number.isFinite)?cats:null}));
- await putSnap({date,players:old?mergeInto(old.players,fresh):fresh,log:old?old.log:[]},false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
+ const fresh=pending.map(({name,img,power,kills,cats,arena1v1})=>({name,img,power,kills,cats:Array.isArray(cats)&&cats.some(Number.isFinite)?cats:null,...(Number.isFinite(arena1v1)?{arena1v1}:{})}));
+ // learn every corrected name (typed over, matched to an old name, or "I misread")
+ const learn=pending.filter(p=>p.read&&norm(p.read)!==norm(p.name)).map(p=>[p.read,p.name]);
+ await putSnap(addAliases({date,players:old?mergeInto(old.players,fresh):fresh,log:old?old.log:[],...(old&&old.aliases?{aliases:old.aliases}:{})},learn),false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
  resetSel=true;window.dispatchEvent(new Event("datachanged"));
  $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in the Data tab.`;pending=[];
 };
@@ -104,7 +114,7 @@ function mergeInto(oldP,fresh){
  const out=oldP.map(p=>({...p}));
  fresh.forEach(n=>{const q=out.find(p=>norm(p.name)===norm(n.name));
   if(!q){out.push(n);return;}
-  if(Number.isFinite(n.power))q.power=n.power;if(Number.isFinite(n.kills))q.kills=n.kills;
+  if(Number.isFinite(n.power))q.power=n.power;if(Number.isFinite(n.kills))q.kills=n.kills;if(Number.isFinite(n.arena1v1))q.arena1v1=n.arena1v1;
   if(n.cats)q.cats=n.cats;else if(q.cats&&q.cats.reduce((a,b)=>a+b,0)!==q.power)q.cats=null; // old categories no longer add up
   if(n.img&&!q.img)q.img=n.img;});
  return out;}

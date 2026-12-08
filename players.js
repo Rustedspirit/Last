@@ -1,4 +1,5 @@
-/* players.js: Players tab. Everyone ever seen, with search, sorting by change, charts, rename and remove. */
+/* players.js: Players tab. Everyone ever seen, with search, sorting by change, charts, rename and remove.
+   Rename also teaches the importer the new name (see learned names in core.js). */
 const pSt=pref('psort',{k:'power',d:-1});
 const P_OPTS=[{k:'power',label:'Total power'},{k:'kills',label:'Total kills'},{k:'dp',label:'Power change'},{k:'pp',label:'Power change %'},
  {k:'dk',label:'Kills change'},{k:'name',label:'Name'}];
@@ -47,5 +48,6 @@ $('#pl2').addEventListener('click',async e=>{
  else if(b.dataset.ren){const k=b.dataset.ren,old=nameOf(k),nn=(prompt('New name',old)||'').trim();
   if(!nn||nn===old)return;
   if(norm(nn)!==k&&SN.some(s=>s.players.some(p=>norm(p.name)===norm(nn)))){alert('Another player already has that name.');return;}
-  for(const s of SN){let c=false;s.players.forEach(p=>{if(norm(p.name)===k){p.name=nn;c=true;}});if(c)await putSnap(s,false,`Renamed ${old} → ${nn}`);}
+  const L=SN[SN.length-1];addAliases(L,[[old,nn]]); // future reads of the old name become the new one
+  for(const s of SN){let c=s===L;s.players.forEach(p=>{if(norm(p.name)===k){p.name=nn;c=true;}});if(c)await putSnap(s,false,`Renamed ${old} → ${nn}`);}
   openP.delete(k);openP.add(norm(nn));resetSel=true;renderPlayers();}});
