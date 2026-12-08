@@ -9,7 +9,7 @@ const nameOf=k=>(SN.flatMap(s=>s.players).find(p=>norm(p.name)===k)||{}).name;
 async function renderPlayers(){
  SN=await allSnaps();
  $('#psort').innerHTML=sortBarHTML(pSt,P_OPTS);
- if(!SN.length){$('#pl2').innerHTML='<div class="mu center" style="padding:14px">No data yet. Import a recording first.</div>';$('#pcount').textContent='';return;}
+ if(!SN.length){$('#alist').innerHTML='';$('#pl2').innerHTML='<div class="mu center" style="padding:14px">No data yet. Import a recording first.</div>';$('#pcount').textContent='';return;}
  const last=SN[SN.length-1],hist=new Map();
  SN.forEach(s=>s.players.forEach(p=>{const k=norm(p.name);(hist.get(k)||hist.set(k,[]).get(k)).push({...p,date:s.date});}));
  // latest value and change for each number, skipping snapshots where it was not read (ranking screens give only one)
@@ -19,7 +19,25 @@ async function renderPlayers(){
   return {key:k,name:p.name,power:P.length?P[P.length-1].power:NaN,kills:K.length?K[K.length-1].kills:NaN,inLast:p.date===last.date,date:p.date,
    dp,dk:K.length>1?K[1].kills-K[0].kills:NaN,pp:P.length>1?pct(dp,P[0].power):NaN,since:P.length>1?P[0].date:K.length>1?K[0].date:null};});
  $('#pcount').textContent=`${pRows.filter(p=>p.inLast).length} in latest (${last.date})`;
- drawPlayers();}
+ drawPlayers();drawLinks();}
+
+/* ---------- saved name links (snapshot.aliases, see core.js) ---------- */
+function drawLinks(){
+ const a=learnedNames(SN),ks=Object.keys(a).sort((x,y)=>String(a[x].to).localeCompare(String(a[y].to))||x.localeCompare(y));
+ $('#alist').innerHTML=ks.length?`<table><thead><tr><th class="nm">Read as</th><th class="nm">Linked to</th><th></th></tr></thead><tbody>`+
+  ks.map(k=>`<tr><td class="nm">${esc(a[k].from||k)}</td><td class="nm"><b>${esc(resolveName(a,a[k].to))}</b></td>
+   <td style="white-space:nowrap"><button class="g" data-aed="${esc(k)}">Edit</button> <button class="g danger" data-arm="${esc(k)}">Remove</button></td></tr>`).join('')+'</tbody></table>'
+  :'<div class="mu" style="padding:8px 0">No saved name links yet.</div>';}
+$('#alist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!SN.length)return;
+ if(!needWho())return;
+ const a=learnedNames(SN),k=b.dataset.aed||b.dataset.arm,v=a[k];if(!v)return;const L=SN[SN.length-1],from=v.from||k;
+ if(b.dataset.arm){if(!confirm(`Remove the link “${from}” → “${v.to}”? Saved stats stay as they are; next time “${from}” is read it will not be changed.`))return;
+  await putSnap(dropAlias(L,k),false,`Removed name link ${from} → ${v.to}`);}
+ else{const nn=(prompt(`Link “${from}” to which player? Type their name exactly.`,v.to)||'').trim();if(!nn||nn===v.to)return;
+  if(norm(nn)===k){await putSnap(dropAlias(L,k),false,`Removed name link ${from} → ${v.to}`);}
+  else{if(!SN.some(s=>s.players.some(p=>norm(p.name)===norm(nn)))&&!confirm(`No saved player is called “${nn}”. Link to that name anyway?`))return;
+   await putSnap(addAliases(L,[[from,nn]]),false,`Name link ${from} → ${nn}`);}}
+ renderPlayers();});
 
 function drawPlayers(){
  const q=norm($('#psearch').value||'');

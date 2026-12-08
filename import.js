@@ -25,7 +25,9 @@ function matchAgainst(players,prev,learned){
  return players;}
 
 /* ---------- import UI ---------- */
-let pending=[];
+let pending=[],known=[];
+// every player name saved so far (latest spelling), for the "Existing player" link on each row
+function knownNames(snaps){const m=new Map();snaps.forEach(s=>s.players.forEach(q=>{if(q.name)m.set(norm(q.name),{name:q.name,power:q.power});}));return [...m.values()];}
 $('#go').onclick=async()=>{
  const fs=[...$('#vid').files];if(!fs.length){alert('Pick a video or screenshots first');return;}
  const date=$('#date').value;if(!date){alert('Pick a date');return;}
@@ -34,7 +36,7 @@ $('#go').onclick=async()=>{
   await ensureOCR(); // the text reader loads only when needed (manage.js)
   const out=await processFiles(fs,(p,m)=>{$('#prog').value=p;$('#stat').textContent=m;});let players=out.players;
   const snaps=await allSnaps();const prev=[...snaps].reverse().find(s=>s.date<date);
-  pending=matchAgainst(players,prev,learnedNames(snaps));
+  pending=matchAgainst(players,prev,learnedNames(snaps));known=knownNames(snaps);
   $('#stat').textContent=`Done: ${pending.length} players read.`+(out.memRows?` ${out.memRows} Members-screen card(s) read.`:'')+(out.skipped?` ${out.skipped} screen(s) skipped (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`:'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
   pending.sort((a,b)=>(b.flags.length+(b.need?2:0))-(a.flags.length+(a.need?2:0)));renderReview();
  }catch(e){$('#stat').textContent='Error: '+e.message;}
@@ -59,13 +61,20 @@ function askHTML(p,i){
   h+=c.length?`<select data-pick="${i}"><option value="">Which player?</option>${c.map(q=>`<option value="${esc(q.name)}"${p.pick===q.name?' selected':''}>${esc(q.name)} · ${fmt(q.power)} power</option>`).join('')}</select>`:'<div class="mu">Everyone from last time is already matched.</div>';
   if(p.pick)h+=`<div class="row"><button class="g" data-mode="changed" data-i="${i}">They changed their name</button><button class="g" data-mode="misread" data-i="${i}">I misread, use old name</button></div>`;}
  return h+'</div>';}
+// "Existing player" on every row: link the read name to a player already saved; on save the stats go to that player and the name is learned for next time
+function linkHTML(p,i){
+ if(p.link)return `<div class="ask"><span class="pos">✓ Linked to existing player “${esc(p.link.to)}”. Stats will be saved to them, and “${esc(p.link.was)}” will be recognised next time.</span> <button class="g" data-unlink="${i}">Unlink</button></div>`;
+ if(!p.linkOpen)return '';
+ const c=[...known].sort((a,b)=>sim(p.name,b.name)-sim(p.name,a.name)||String(a.name).localeCompare(String(b.name)));
+ return `<div class="ask">${c.length?`<select data-linkto="${i}"><option value="">Link “${esc(p.name||'?')}” to which player?</option>${c.map(q=>`<option value="${esc(q.name)}">${esc(q.name)}${Number.isFinite(q.power)?' · '+fmt(q.power)+' power':''}</option>`).join('')}</select>`:'<div class="mu">No players saved yet, so there is nobody to link to.</div>'} <button class="g" data-linkx="${i}">Cancel</button></div>`;}
 function renderReview(){
  const un=pending.filter(p=>p.need&&!p.res).length,fl=pending.filter(p=>p.flags.length).length;
  $('#sum').textContent=`${pending.length} players · ${un} to identify · ${fl} flagged`;
  $('#review').hidden=false;
  $('#plist').innerHTML=pending.map((p,i)=>`<div class="card pl">
   ${p.img?`<img src="${p.img}" alt="name">`:''}
-  <div style="flex:1;min-width:0"><label>Name</label><input class="n" data-i="${i}" data-f="name" value="${esc(p.name)}">
+  <div style="flex:1;min-width:0"><label>Name</label><div class="row" style="flex-wrap:nowrap;margin:0"><input class="n" style="flex:1;min-width:0;width:auto" data-i="${i}" data-f="name" value="${esc(p.name)}">${p.link?'':`<button class="g" data-link="${i}" style="white-space:nowrap">Existing player</button>`}</div>
+  ${linkHTML(p,i)}
   <div class="row"><div><label>Power</label><input class="v" inputmode="numeric" data-i="${i}" data-f="power" value="${Number.isFinite(p.power)?p.power:''}"></div>
   <div><label>Kills</label><input class="v" inputmode="numeric" data-i="${i}" data-f="kills" value="${Number.isFinite(p.kills)?p.kills:''}"></div>
   ${Number.isFinite(p.arena1v1)?`<div><label>Arena 1v1</label><input class="v" data-i="${i}" data-f="arena1v1" value="${Number.isFinite(p.arena1v1)?p.arena1v1:''}"></div>`:''}</div>
@@ -75,11 +84,14 @@ function renderReview(){
   ${fromRank(p)&&!valid(p)?'<div class="flag">⚠ Enter power, kills or arena power</div>':''}
   ${p.learned?`<div class="mu">Read as “${esc(p.learned)}”, corrected to the name learned earlier.</div>`:''}
   ${p.flags.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}
-  ${askHTML(p,i)}
+  ${p.link?'':askHTML(p,i)}
   <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('');
 }
 $('#plist').addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.pick!=null){pending[d.pick].pick=t.value;renderReview();return;}
+ if(d.linkto!=null){const p=pending[d.linkto];if(!t.value)return;
+  p.link={was:p.name,to:t.value,need:p.need,res:p.res,flags:p.flags,orig:p.orig};p.name=t.value;p.need=false;p.res=null;p.linkOpen=false;
+  p.flags=p.flags.filter(f=>f!=='Duplicate name'&&!f.startsWith('Name “'));renderReview();return;}
  if(d.i==null)return;const p=pending[d.i];
  if(d.c!=null){p.cats=p.cats||[];p.cats[d.c]=toNum(t.value);renderReview();return;}
  if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():d.f==='arena1v1'?arenaIn(t.value):toNum(t.value);if(d.f!=='name')renderReview();});
@@ -87,6 +99,9 @@ $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(
  if(d.del!=null)pending.splice(d.del,1);
  else if(d.new!=null)pending[d.new].res='new';
  else if(d.ex!=null)pending[d.ex].ex=true;
+ else if(d.link!=null)pending[d.link].linkOpen=true;
+ else if(d.linkx!=null)pending[d.linkx].linkOpen=false;
+ else if(d.unlink!=null){const p=pending[d.unlink],l=p.link;p.name=l.was;p.need=l.need;p.res=l.res;p.flags=l.flags;p.orig=l.orig;p.link=null;}
  else if(d.undo!=null){const p=pending[d.undo];if(p.orig!=null){p.name=p.orig;p.orig=null;}p.res=null;p.ex=false;p.pick='';}
  else if(d.mode){const p=pending[d.i];p.res={from:p.pick,mode:d.mode};if(d.mode==='misread'){p.orig=p.name;p.name=p.pick;}}
  else return;
@@ -106,7 +121,7 @@ $('#save').onclick=async()=>{
  const fresh=pending.map(({name,img,power,kills,cats,arena1v1,powerApprox})=>({name,img,power,kills,cats:Array.isArray(cats)&&cats.some(Number.isFinite)?cats:null,...(Number.isFinite(arena1v1)?{arena1v1}:{}),...(powerApprox?{powerApprox}:{})}));
  // learn every corrected name (typed over, matched to an old name, or "I misread")
  const learn=pending.filter(p=>p.read&&norm(p.read)!==norm(p.name)).map(p=>[p.read,p.name]);
- await putSnap(addAliases({date,players:(old?mergeInto(old.players,fresh):fresh).map(({powerApprox,...p})=>p),log:old?old.log:[],...(old&&old.aliases?{aliases:old.aliases}:{})},learn),false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
+ await putSnap(addAliases({date,players:mergeInto(old?old.players:[],fresh).map(({powerApprox,...p})=>p),log:old?old.log:[],...(old&&old.aliases?{aliases:old.aliases}:{})},learn),false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
  resetSel=true;window.dispatchEvent(new Event("datachanged"));
  $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in Manage > Data.`;pending=[];
 };

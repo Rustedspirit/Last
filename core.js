@@ -53,13 +53,17 @@ function typedPower(t){t=String(t||'').trim().replace(/,/g,'');const m=t.match(/
    When a name is corrected (edited on the review screen, "I misread" choice, or Rename in Players),
    the app remembers it in snapshot.aliases: {misread name (norm): {to: correct name, at: time}}.
    Aliases travel with the snapshots to the private data repo, so every logged-in phone learns them.
-   They are followed only from older to newer corrections, so renaming back and forth can't loop. */
-function learnedNames(snaps){const a={};
- snaps.forEach(s=>Object.entries(s.aliases||{}).forEach(([k,v])=>{if(v&&v.to&&(!a[k]||a[k].at<v.at))a[k]=v;}));return a;}
+   They are followed only from older to newer corrections, so renaming back and forth can't loop.
+   The newest entry for a name wins; an entry with an empty "to" means the link was removed (Manage > Players > Saved name links). */
+function learnedNames(snaps,keepRemoved){const a={};
+ snaps.forEach(s=>Object.entries(s.aliases||{}).forEach(([k,v])=>{if(v&&(!a[k]||a[k].at<v.at))a[k]=v;}));
+ if(!keepRemoved)Object.keys(a).forEach(k=>{if(!a[k].to)delete a[k];});return a;}
 function resolveName(a,n){let at='';for(let i=0;i<10;i++){const v=a[norm(n)];if(!v||v.at<=at)break;n=v.to;at=v.at;}return n;}
-// adds misread → correct pairs to a snapshot (changes it in place)
+// adds misread → correct pairs to a snapshot (changes it in place); "from" keeps the name as it was read, for the list in Manage > Players
 function addAliases(s,pairs){const at=new Date().toISOString();
- pairs.forEach(([from,to])=>{if(!from||!to||norm(from)===norm(to))return;s.aliases={...(s.aliases||{}),[norm(from)]:{to,at}};});return s;}
+ pairs.forEach(([from,to])=>{if(!from||!to||norm(from)===norm(to))return;s.aliases={...(s.aliases||{}),[norm(from)]:{to,at,from}};});return s;}
+// removes a saved link (an empty "to" newer than the old entry hides it everywhere)
+function dropAlias(s,key){s.aliases={...(s.aliases||{}),[key]:{to:'',at:new Date().toISOString()}};return s;}
 
 /* ---------- small settings store ---------- */
 const pref=(k,def)=>{try{const v=localStorage.getItem('at_'+k);return v==null?def:JSON.parse(v);}catch(e){return def;}};
