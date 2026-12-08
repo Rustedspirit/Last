@@ -65,9 +65,10 @@ function overview(D){
  const pA=tot(D.A,'power'),pB=tot(D.B,'power'),kA=tot(D.A,'kills'),kB=tot(D.B,'kills');
  const nA=D.A.players.length,nB=D.B.players.length,aA=avg(D.A,'power'),aB=avg(D.B,'power');
  const mA=M==='power'?pA:kA,mB=M==='power'?pB:kB,ch=mA&&mB!=null?pct(mB,mA):null;
- $('#headline').textContent=same||ch==null?`Alliance ${M} ${fmt(mB)} on ${day(D.B.date)}`:Math.abs(ch)<.05?`Alliance ${M} unchanged from ${day(D.A.date)} to ${day(D.B.date)}`:`Alliance ${M} ${ch>=0?'up':'down'} ${pf(ch).replace(/^[+−]/,'')} from ${day(D.A.date)} to ${day(D.B.date)}`;
+ $('#headline').textContent=same||ch==null?`Alliance ${M} ${fmt(mB)} on ${day(D.B.date)}`:!canPick()?(Math.abs(ch)<.05?`Alliance ${M} unchanged`:`Alliance ${M} ${ch>=0?'up':'down'} by ${pf(ch).replace(/^[+−]/,'')}`) // visitors: just the change
+  :Math.abs(ch)<.05?`Alliance ${M} unchanged from ${day(D.A.date)} to ${day(D.B.date)}`:`Alliance ${M} ${ch>=0?'up':'down'} ${pf(ch).replace(/^[+−]/,'')} from ${day(D.A.date)} to ${day(D.B.date)}`;
  const up=D.rows.filter(r=>r[dk]>0).length,both=D.rows.filter(r=>r[dk]!=null).length;
- $('#subline').textContent=same?'Pick two different dates to compare.':`${up} of ${both} players who appear on both dates gained ${M}. ${D.rows.filter(r=>r.isNew).length} new, ${D.left.length} gone.`;
+ $('#subline').textContent=!canPick()?'':same?'Pick two different dates to compare.':`${up} of ${both} players who appear on both dates gained ${M}. ${D.rows.filter(r=>r.isNew).length} new, ${D.left.length} gone.`;
  const dif=(b,a)=>b!=null&&a!=null?b-a:null,pc=(b,a)=>b!=null&&a?pct(b,a):null;
  const k=[['Total power',pB,dif(pB,pA),pc(pB,pA)],['Total kills',kB,dif(kB,kA),pc(kB,kA)],['Players',nB,nB-nA,null],['Average power',aB,dif(aB,aA),pc(aB,aA)]];
  $('#kpis').innerHTML=k.map(([l,v,d,p])=>`<div class="kpi"><span>${l}</span><b class="num">${fmt(v)}</b><span class="num ${cls(d)}">${same||d==null?'':(l==='Players'?(d>0?'+':d<0?'−':'±')+Math.abs(d):sg(d))+(p==null?'':` <i>${pf(p)}</i>`)}</span></div>`).join('');
@@ -205,8 +206,6 @@ $('#q').oninput=()=>playerTable(diff());
 function gate(){
  const ok=canPick();$('#pick').hidden=!ok;
  if(!ok){ib=snaps.length-1;ia=Math.max(0,snaps.length-2);}
- $('#pnote').innerHTML=!ok?`Comparing the latest two dates: <b>${esc(dayL(snaps[ia].date))}</b> to <b>${esc(dayL(snaps[ib].date))}</b>. <a href="#lockcard" id="pnlog">Log in</a> to pick other dates.`
-  :'';
 }
 function render(){gate();const D=diff();overview(D);movers(D);mix(D);arena(D);arenaPower(D);playerTable(D);}
 $('#da').onchange=e=>{ia=+e.target.value;render();};
@@ -252,7 +251,6 @@ async function login(){
   $('#lockgo').disabled=false;};
  $('#lockgo').onclick=go;$('#lockpw').onkeydown=e=>{if(e.key==='Enter')go();};
 }
-document.addEventListener('click',e=>{if(e.target.id==='pnlog'){e.preventDefault();const l=$('#lockcard');if(!l.hidden){l.open=true;l.scrollIntoView({behavior:'smooth'});$('#lockname').focus();}}});
 // a sync that downloaded new snapshots: redraw with them
 addEventListener('datachanged',()=>{if(loggedIn())boot();});
 window.dashWho=showWho; // manage.js updates the name in the header after Change name
