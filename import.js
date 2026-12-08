@@ -37,7 +37,7 @@ $('#go').onclick=async()=>{
   const out=await processFiles(fs,(p,m)=>{$('#prog').value=p;$('#stat').textContent=m;});let players=out.players;
   const snaps=await allSnaps();const prev=[...snaps].reverse().find(s=>s.date<date);
   pending=matchAgainst(players,prev,learnedNames(snaps));known=knownNames(snaps);
-  $('#stat').textContent=`Done: ${pending.length} players read.`+(out.memRows?` ${out.memRows} Members-screen card(s) read.`:'')+(out.skipped?` ${out.skipped} screen(s) skipped (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`:'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
+  $('#stat').textContent=`Done: ${pending.length} players read.`+(out.memRows?` ${out.memRows} Members-screen card(s) read.`:'')+(out.skipped?` ${out.skipped} screen(s) skipped`+(out.why&&out.why.length?` (${out.why.join('; ')}).`:` (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`):'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
   pending.sort((a,b)=>(b.flags.length+(b.need?2:0))-(a.flags.length+(a.need?2:0)));renderReview();
  }catch(e){$('#stat').textContent='Error: '+e.message;}
  $('#go').disabled=false;$('#prog').hidden=true;

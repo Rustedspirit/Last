@@ -51,9 +51,9 @@ const seek=(v,t)=>new Promise(r=>{const f=()=>{v.removeEventListener('seeked',f)
 // Merge every aligned reading (5 categories add up to total power) of the same player.
 // Same categories+power = same player, even if the screen animated or the name misread.
 function aggregate(runs){
- const g=new Map();let skipped=0;
+ const g=new Map();let skipped=0;const why=[];
  runs.forEach(c=>{
-  if(!c.okAll.length){skipped++;return;}
+  if(!c.okAll.length){skipped++;if(c.file)why.push(c.file+': '+c.why);return;}
   c.okAll.forEach(r=>{const k=r.power+'|'+r.cats.join(',');
    const e=g.get(k)||{r,kills:{},names:[],img:null};
    e.kills[r.kills]=(e.kills[r.kills]||0)+(c.still?2:1);g.set(k,e);
@@ -65,7 +65,7 @@ function aggregate(runs){
   if(ks.length>1)flag='Kills read differently in different frames, please check';
   else if(e.kills[ks[0]]<2)flag='Kills seen in only one frame, please check';
   return {name:top(nc)[0]||'',img:e.img,power:e.r.power,kills,cats:e.r.cats,flag};});
- return {players,skipped};}
+ return {players,skipped,why};}
 
 async function processVideo(file,onProg,runs,rk,ar,st){
  await initOCR();
@@ -103,20 +103,29 @@ async function processVideo(file,onProg,runs,rk,ar,st){
  URL.revokeObjectURL(url);
 }
 
+// opens a picture; falls back to an <img> where createImageBitmap is missing or refuses the file
+async function loadPic(file){
+ try{return await createImageBitmap(file);}catch(e){}
+ return await new Promise(res=>{const u=URL.createObjectURL(file),i=new Image();
+  i.onload=()=>res(i);i.onerror=()=>res(null);i.src=u;});}
 async function processImage(file,runs,rk,ar,st){
  await initOCR();
- const c={still:true,okAll:[],name:null,img:null};runs.push(c);
- let bmp;try{bmp=await createImageBitmap(file);}catch(e){return;}
- const cv=document.createElement('canvas');cv.width=bmp.width;cv.height=bmp.height;
+ const c={still:true,okAll:[],name:null,img:null,file:file.name,why:'could not open the picture'};runs.push(c);
+ const bmp=await loadPic(file);if(!bmp)return;
+ const cv=document.createElement('canvas');cv.width=bmp.naturalWidth||bmp.width;cv.height=bmp.naturalHeight||bmp.height;
  cv.getContext('2d',{willReadFrequently:true}).drawImage(bmp,0,0);
  const rb=rankBands(cv);
- if(rb.length>=3){if(await readRanking(cv,rk,rb))runs.pop();return;}
+ if(rb.length>=3){c.why='looked like a Ranking list, but no rows could be read';if(await readRanking(cv,rk,rb))runs.pop();return;}
  if(!isDetails(cv)){
-  // Members screen: the Arena Power label may be scrolled out of view, then the mode of the earlier file counts
-  const mode=await memMode(cv);if(mode)st.mem=mode;
-  if(st.mem==='arena'||st.mem==='personal'){if(await readMembers(cv,ar,mode===st.mem,st.mem))runs.pop();}
+  // Members screen: the Arena Power label may be scrolled out of view, then the mode of the earlier file counts.
+  // If the blue switch check fails, read the label anyway before giving up.
+  let mode=await memMode(cv);if(!mode)mode=await memMode(cv,true);if(mode)st.mem=mode;
+  if(mode==='other'){c.why=`Members screen, but the switch shows “${memLabel}”. Use Personal Power or Arena Power`;return;}
+  c.why='not a Details, Ranking or Members screen';
+  if(st.mem==='arena'||st.mem==='personal'){c.why='Members screen, but no player cards could be read';if(await readMembers(cv,ar,mode===st.mem,st.mem))runs.pop();}
   else if(!mode)st.later.push({cv,c}); // maybe a scrolled Members screen: read it if a later file shows the label
   return;}
+ c.why='Details screen, but the numbers didn’t add up';
  const r=await readNums(cv);if(!r.ok)return;
  c.okAll.push(r);c.name=(await wName.recognize(crop(cv,BOX.name,200))).data.text.trim().replace(/\s+/g,' ');
  c.img=crop(cv,BOX.name,0,1).toDataURL('image/jpeg',.7);}
