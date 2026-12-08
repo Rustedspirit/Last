@@ -1,8 +1,10 @@
 /* import.js: Import tab. Name matching against the last snapshot, review screen, save. Players read from the Ranking screen (src:'rank') have no categories, so they need a name and power and/or kills.
    Players read from the Members screen in Arena Power mode (src:'arena') bring arena1v1 (login-only, never in public.json). */
 let prevLeft=[];
-function matchAgainst(players,prev){
- players.forEach(p=>{p.flags=Array.isArray(p.flag)?p.flag:p.flag?[p.flag]:[];delete p.flag;});
+function matchAgainst(players,prev,learned){
+ players.forEach(p=>{p.flags=Array.isArray(p.flag)?p.flag:p.flag?[p.flag]:[];delete p.flag;
+  // p.read keeps what the OCR read; if it differs from the saved name, the correction is learned on save
+  p.read=p.name;const r=resolveName(learned||{},p.name);if(r!==p.name){p.learned=p.name;p.name=r;}});
  prevLeft=[];
  if(prev){
   const taken=new Set(),m=new Map();
@@ -30,7 +32,7 @@ $('#go').onclick=async()=>{
  try{
   const out=await processFiles(fs,(p,m)=>{$('#prog').value=p;$('#stat').textContent=m;});let players=out.players;
   const snaps=await allSnaps();const prev=[...snaps].reverse().find(s=>s.date<date);
-  pending=matchAgainst(players,prev);
+  pending=matchAgainst(players,prev,learnedNames(snaps));
   $('#stat').textContent=`Done: ${pending.length} players read.`+(out.arenaRows?` Arena power read from ${out.arenaRows} Members-screen card(s).`:'')+(out.skipped?` ${out.skipped} screen(s) skipped (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`:'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
   pending.sort((a,b)=>(b.flags.length+(b.need?2:0))-(a.flags.length+(a.need?2:0)));renderReview();
  }catch(e){$('#stat').textContent='Error: '+e.message;}
@@ -69,6 +71,7 @@ function renderReview(){
   :fromRank(p)?`<div class="mu">From the Ranking screen: only ${[Number.isFinite(p.power)&&'power',Number.isFinite(p.kills)&&'kills'].filter(Boolean).join(' and ')||'a name'} read. These numbers have no built-in check, so compare them with the screenshot.</div>`:`<div class="cats">${CATS.map((c,j)=>`<div><label>${c}</label><input class="v" inputmode="numeric" data-i="${i}" data-c="${j}" value="${Number.isFinite((p.cats||[])[j])?p.cats[j]:''}"></div>`).join('')}</div>
   <div class="${aligned(p)?'pos':'flag'}">${aligned(p)?'✓ All 7 values line up (categories add up to total power)':`⚠ Categories add up to ${fmt(catSum(p))} but total power is ${fmt(p.power)}`}</div>`}
   ${fromRank(p)&&!valid(p)?'<div class="flag">⚠ Enter power, kills or arena power</div>':''}
+  ${p.learned?`<div class="mu">Read as “${esc(p.learned)}”, corrected to the name learned earlier.</div>`:''}
   ${p.flags.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}
   ${askHTML(p,i)}
   <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('');
@@ -99,7 +102,9 @@ $('#save').onclick=async()=>{
  for(const s of all){if(s.date===date)continue;let c=false;
   s.players.forEach(q=>{const r=ren.find(p=>norm(p.res.from)===norm(q.name));if(r){q.name=r.name;c=true;}});if(c)await putSnap(s,false,'Renamed '+ren.map(p=>`${p.res.from} → ${p.name}`).join(', '));}
  const fresh=pending.map(({name,img,power,kills,cats,arena1v1})=>({name,img,power,kills,cats:Array.isArray(cats)&&cats.some(Number.isFinite)?cats:null,...(Number.isFinite(arena1v1)?{arena1v1}:{})}));
- await putSnap({date,players:old?mergeInto(old.players,fresh):fresh,log:old?old.log:[]},false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
+ // learn every corrected name (typed over, matched to an old name, or "I misread")
+ const learn=pending.filter(p=>p.read&&norm(p.read)!==norm(p.name)).map(p=>[p.read,p.name]);
+ await putSnap(addAliases({date,players:old?mergeInto(old.players,fresh):fresh,log:old?old.log:[],...(old&&old.aliases?{aliases:old.aliases}:{})},learn),false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
  resetSel=true;window.dispatchEvent(new Event("datachanged"));
  $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in the Data tab.`;pending=[];
 };

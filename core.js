@@ -37,6 +37,18 @@ function lev(a,b){const m=a.length,n=b.length;if(!m||!n)return Math.max(m,n);
  return p[n];}
 const sim=(a,b)=>{a=norm(a);b=norm(b);const L=Math.max(a.length,b.length);return L?1-lev(a,b)/L:0;};
 
+/* ---------- learned names ----------
+   When a name is corrected (edited on the review screen, "I misread" choice, or Rename in Players),
+   the app remembers it in snapshot.aliases: {misread name (norm): {to: correct name, at: time}}.
+   Aliases travel with the snapshots to the private data repo, so every logged-in phone learns them.
+   They are followed only from older to newer corrections, so renaming back and forth can't loop. */
+function learnedNames(snaps){const a={};
+ snaps.forEach(s=>Object.entries(s.aliases||{}).forEach(([k,v])=>{if(v&&v.to&&(!a[k]||a[k].at<v.at))a[k]=v;}));return a;}
+function resolveName(a,n){let at='';for(let i=0;i<10;i++){const v=a[norm(n)];if(!v||v.at<=at)break;n=v.to;at=v.at;}return n;}
+// adds misread → correct pairs to a snapshot (changes it in place)
+function addAliases(s,pairs){const at=new Date().toISOString();
+ pairs.forEach(([from,to])=>{if(!from||!to||norm(from)===norm(to))return;s.aliases={...(s.aliases||{}),[norm(from)]:{to,at}};});return s;}
+
 /* ---------- small settings store ---------- */
 const pref=(k,def)=>{try{const v=localStorage.getItem('at_'+k);return v==null?def:JSON.parse(v);}catch(e){return def;}};
 const setPref=(k,v)=>{try{localStorage.setItem('at_'+k,JSON.stringify(v));}catch(e){}};
