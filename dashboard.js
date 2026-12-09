@@ -35,32 +35,30 @@ const APP=typeof GH==='function'; // core.js and sync.js loaded (live site)
 const cfg=()=>{try{return APP?GH():JSON.parse(localStorage.getItem('ghcfg')||'null');}catch(e){return null;}};
 const loggedIn=()=>!!(cfg()&&cfg().token);
 const showArena=()=>loggedIn()||!real;
-// Picking compare dates is also for logged-in players; visitors always see the weekly comparison.
+// Picking compare dates is also for logged-in players; visitors always see the latest two snapshots.
 const canPick=showArena;
-// The field report is weekly: by default the latest date is compared with the date closest to 7 days before it.
-// Only dates that are a fairly full capture count (at least half as many players as the latest), so a quick
-// import of a few players is not used as the week-old baseline.
-const DAY=864e5,dms=d=>Date.parse(d+'T00:00Z');
+// The field report compares the newest snapshot with the one before it.
+// Only dates that are a fairly full capture count (at least half as many players as the newer date), so a quick
+// import of a few players is skipped.
 const full=(s,ref,k)=>{const n=k?s.players.filter(p=>num(p[k])!=null).length:s.players.length;return n>0&&n*2>=ref;};
-function weekBack(list,b,k){
- const B=list[b],ref=k?B.players.filter(p=>num(p[k])!=null).length:B.players.length,want=dms(B.date)-7*DAY;let best=-1,bd=Infinity;
- for(let i=0;i<b;i++){if(!full(list[i],ref,k))continue;const d=Math.abs(dms(list[i].date)-want);if(d<bd||d===bd&&i>best){bd=d;best=i;}}
- return best<0?Math.max(0,b-1):best;
+function prevFull(list,b,k){
+ const B=list[b],ref=k?B.players.filter(p=>num(p[k])!=null).length:B.players.length;
+ for(let i=b-1;i>=0;i--)if(full(list[i],ref,k))return i;
+ return Math.max(0,b-1);
 }
-// default pick: the same week as the visitors' line when there is one, else the latest date and the one a week before it
-const defPick=()=>{const w=weekly();if(w){ia=w.a;ib=w.b;}else{ib=snaps.length-1;ia=weekBack(snaps,ib);}};
+const defPick=()=>{const w=latestPair();if(w){ia=w.a;ib=w.b;}else{ib=snaps.length-1;ia=prevFull(snaps,ib);}};
 // change of a measure among players who are on both dates, so a partial capture does not look like growth
 function matched(A,B,k){
  const m=new Map(A.players.map(p=>[String(p.name).toLowerCase(),num(p[k])]));let a=0,b=0,n=0;
  for(const p of B.players){const x=m.get(String(p.name).toLowerCase()),y=num(p[k]);if(x!=null&&y!=null){a+=x;b+=y;n++;}}
  return n&&a?{pct:pct(b,a),n}:null;
 }
-// visitors' one line: newest well-captured week for power, else kills
-function weekly(){
+// visitors' one line: newest two well-captured snapshots for power, else kills
+function latestPair(){
  for(const k of ['power','kills']){
   let b=-1;for(let i=snaps.length-1;i>=0;i--)if(full(snaps[i],snaps[i].players.length,k)){b=i;break;}
-  if(b<1)continue;const a=weekBack(snaps,b,k);if(a===b||!full(snaps[a],snaps[b].players.filter(p=>num(p[k])!=null).length,k))continue;
-  const c=matched(snaps[a],snaps[b],k);if(c)return {k,a,b,...c,days:Math.round((dms(snaps[b].date)-dms(snaps[a].date))/DAY)};
+  if(b<1)continue;const a=prevFull(snaps,b,k);if(a===b||!full(snaps[a],snaps[b].players.filter(p=>num(p[k])!=null).length,k))continue;
+  const c=matched(snaps[a],snaps[b],k);if(c)return {k,a,b,...c};
  }
  return null;
 }
@@ -92,10 +90,9 @@ function overview(D){
  const pA=tot(D.A,'power'),pB=tot(D.B,'power'),kA=tot(D.A,'kills'),kB=tot(D.B,'kills');
  const nA=D.A.players.length,nB=D.B.players.length,aA=avg(D.A,'power'),aB=avg(D.B,'power');
  const mB=M==='power'?pB:kB,mc=same?null:matched(D.A,D.B,M),ch=mc&&mc.pct;
- const wk=n=>n>=5&&n<=9?' this week':''; // say "this week" only when the two dates are about a week apart
- if(!canPick()){ // visitors: just the weekly change
-  const w=weekly(),WM=has(D.B.players,'power')?'power':'kills';
-  $('#headline').textContent=!w?`Alliance ${WM} ${fmt(tot(D.B,WM))}`:Math.abs(w.pct)<.05?`Alliance ${w.k} unchanged${wk(w.days)}`:`Alliance ${w.k} ${w.pct>=0?'up':'down'} by ${pf(w.pct).replace(/^[+−]/,'')}${wk(w.days)}`;
+ if(!canPick()){ // visitors: just the change
+  const w=latestPair(),WM=has(D.B.players,'power')?'power':'kills';
+  $('#headline').textContent=!w?`Alliance ${WM} ${fmt(tot(D.B,WM))}`:Math.abs(w.pct)<.05?`Alliance ${w.k} unchanged`:`Alliance ${w.k} ${w.pct>=0?'up':'down'} by ${pf(w.pct).replace(/^[+−]/,'')}`;
  }else $('#headline').textContent=same||ch==null?`Alliance ${M} ${fmt(mB)} on ${day(D.B.date)}`
   :Math.abs(ch)<.05?`Alliance ${M} unchanged from ${day(D.A.date)} to ${day(D.B.date)}`:`Alliance ${M} ${ch>=0?'up':'down'} ${pf(ch).replace(/^[+−]/,'')} from ${day(D.A.date)} to ${day(D.B.date)}`;
  const up=D.rows.filter(r=>r[dk]>0).length,both=D.rows.filter(r=>r[dk]!=null).length;
@@ -103,6 +100,7 @@ function overview(D){
  const dif=(b,a)=>b!=null&&a!=null?b-a:null,pc=(b,a)=>b!=null&&a?pct(b,a):null;
  const k=[['Total power',pB,dif(pB,pA),pc(pB,pA)],['Total kills',kB,dif(kB,kA),pc(kB,kA)],['Players',nB,nB-nA,null],['Average power',aB,dif(aB,aA),pc(aB,aA)]];
  $('#kpis').innerHTML=k.map(([l,v,d,p])=>`<div class="kpi"><span>${l}</span><b class="num">${fmt(v)}</b><span class="num ${cls(d)}">${same||d==null?'':(l==='Players'?(d>0?'+':d<0?'−':'±')+Math.abs(d):sg(d))+(p==null?'':` <i>${pf(p)}</i>`)}</span></div>`).join('');
+ const kp=$('#kpis');if(!canPick()){if(tf.nextElementSibling!==kp)kp.before(tf);}else if(kp.nextElementSibling!==tf)kp.after(tf); // visitors: chart right under the line
  drawTrend();
 }
 const has=(ps,k)=>ps.some(p=>num(p[k])!=null);
@@ -112,8 +110,11 @@ function pct(b,a){return a?(b-a)/a*100:0;}
 const tf=$('#trend'),tsv=tf.querySelector('svg');
 function drawTrend(){
  const W=tf.clientWidth,H=tf.clientHeight;if(!W||!H)return;
- const K=has(snaps[ib].players,'power')?'power':'kills',narrow=W<520,L=8,R=narrow?56:72,T=28,B=28;
- const v=snaps.map(s=>tot(s,K)),idx=v.map((n,i)=>n==null?-1:i).filter(i=>i>=0);
+ const pub=!canPick(),lp=pub&&latestPair(); // visitors: no dates, same measure as the line above the chart
+ const K=lp?lp.k:has(snaps[ib].players,'power')?'power':'kills',narrow=W<520,L=8,R=narrow?56:72,T=28,B=pub?12:28;
+ // skip quick partial captures (fewer than half the usual players), they would show as fake dips
+ const cnt=snaps.map(s=>s.players.filter(p=>num(p[K])!=null).length),top=Math.max(...cnt);
+ const v=snaps.map((s,i)=>cnt[i]*2>=top?tot(s,K):null),idx=v.map((n,i)=>n==null?-1:i).filter(i=>i>=0);
  if(!idx.length){tsv.innerHTML='';return;}
  const vals=idx.map(i=>v[i]),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn||mx*.05||1)*.15,lo=mn-pad,hi=mx+pad;
  const x=i=>L+(snaps.length<2?(W-L-R)/2:(W-L-R)*i/(snaps.length-1)),y=n=>T+(H-T-B)*(1-(n-lo)/(hi-lo||1));
@@ -124,10 +125,10 @@ function drawTrend(){
  +(idx.length>1?`<path d="${line} L${x(last)} ${H-B} L${x(idx[0])} ${H-B}Z" fill="url(#tg)"/><path d="${line}" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/>`:'')
  +`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="#2a313c"/>`
  +idx.map(i=>{const on=i===ia||i===ib;return `<circle cx="${x(i)}" cy="${y(v[i])}" r="${on?6:3.5}" fill="${on?'#fbbf24':'#11151c'}" stroke="#f59e0b" stroke-width="2"/>`;}).join('')
- +(()=>{const pri=[snaps.length-1,ib,ia,0,...snaps.map((_,i)=>i)],put=[];let out='';
+ +(pub?'':(()=>{const pri=[snaps.length-1,ib,ia,0,...snaps.map((_,i)=>i)],put=[];let out='';
   for(const i of pri){if(put.some(j=>Math.abs(x(j)-x(i))<(narrow?58:64)))continue;put.push(i);
    const an=i===0?'start':i===snaps.length-1&&snaps.length>1?'end':'middle';out+=`<text x="${x(i)}" y="${H-8}" text-anchor="${an}">${esc(day(snaps[i].date))}</text>`;}
-  return out;})()
+  return out;})())
  +`<text class="big" x="${x(last)+10}" y="${y(v[last])+6}">${fmt(v[last])}</text>`
  +`<text x="${L}" y="16">Total ${K} at each snapshot</text>`;
 }
