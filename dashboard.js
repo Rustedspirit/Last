@@ -254,9 +254,11 @@ async function boot(){
  if(ok){real=true;render();}
 }
 // Player login: alliance password and saved login from sync.js
-function showWho(){const c=cfg(),p=$('#whop');p.hidden=!c;if(c)p.textContent=c.ro?'View only':'Logged in'+(c.who?' · '+c.who:'');}
+function showWho(){const c=cfg(),p=$('#whop');p.hidden=!c;if($('#logout'))$('#logout').hidden=!c;if(c)p.textContent=c.ro?'View only':'Logged in'+(c.who?' · '+c.who:'');}
 async function login(){
  showWho();if(!APP)return;
+ ['#logout','#logout2'].forEach(id=>{if($(id))$(id).onclick=()=>logout();});
+ if(!$('#lockname').value)$('#lockname').value=pref('lastwho','');
  if(loggedIn()){$('#lockcard').hidden=true;sync();return;}
  const u=await getUnlock();$('#lockcard').hidden=!u;if(!u)return;
  const go=async()=>{const pw=$('#lockpw').value,name=$('#lockname').value.trim().slice(0,30);
