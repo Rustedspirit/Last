@@ -167,10 +167,11 @@ function mix(D){
 // 4 · Kill feed
 function arena(D){
  const g=D.rows.filter(r=>r.dk!=null&&r.dk>0).sort((p,q)=>q.dk-p.dk).slice(0,3),order=[1,0,2],h=[120,90,70];
- $('#killhead').textContent=ia===ib||!g.length?`Kill feed, ${day(D.B.date)}`:`${g[0].name} topped the kill feed: ${sg(g[0].dk)}`;
+ $('#killhead').textContent=ia===ib||!g.length?(canPick()?`Kill feed, ${day(D.B.date)}`:'Kill feed'):`${g[0].name} topped the kill feed: ${sg(g[0].dk)}`;
  $('#podium').innerHTML=g.length?order.filter(i=>g[i]).map(i=>`<div class="pod p${i+1}"><div class="who">${esc(g[i].name)}</div><div class="gain num">${sg(g[i].dk)}</div><div class="blk" style="height:${h[i]}px">${i+1}</div></div>`).join(''):'<p class="empty" style="grid-column:1/-1;text-align:center;color:#cbb7a6">Pick two dates to see who gained the most kills.</p>';
- const t=D.rows.filter(r=>r.kills!=null).sort((p,q)=>q.kills-p.kills).slice(0,10),mx=t.length&&t[0].kills||1;
- $('#ranks').innerHTML=t.map((r,i)=>`<li><span class="r">${i+1}</span><span><span>${esc(r.name)}</span><div class="meter"><i style="width:${(r.kills/mx*100).toFixed(1)}%"></i></div></span><span class="v num">${fmt(r.kills)}<small>${r.dk==null?'new':sg(r.dk)}</small></span></li>`).join('');
+ // top 10 by kills gained between the two snapshots (players on both dates); total kills in small print
+ const t=ia===ib?[]:D.rows.filter(r=>r.dk!=null).sort((p,q)=>q.dk-p.dk).slice(0,10),mx=t.length&&Math.max(t[0].dk,1);
+ $('#ranks').innerHTML=t.length?t.map((r,i)=>`<li><span class="r">${i+1}</span><span><span>${esc(r.name)}</span><div class="meter"><i style="width:${(Math.max(r.dk,0)/mx*100).toFixed(1)}%"></i></div></span><span class="v num">${sg(r.dk)}<small>${fmt(r.kills)} total</small></span></li>`).join(''):'';
 }
 
 // 5 · Arena power (logged-in players only)
