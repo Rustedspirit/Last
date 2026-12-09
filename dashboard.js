@@ -35,14 +35,41 @@ const APP=typeof GH==='function'; // core.js and sync.js loaded (live site)
 const cfg=()=>{try{return APP?GH():JSON.parse(localStorage.getItem('ghcfg')||'null');}catch(e){return null;}};
 const loggedIn=()=>!!(cfg()&&cfg().token);
 const showArena=()=>loggedIn()||!real;
-// Picking compare dates is also for logged-in players; visitors always see the latest two dates.
+// Picking compare dates is also for logged-in players; visitors always see the weekly comparison.
 const canPick=showArena;
+// The field report is weekly: by default the latest date is compared with the date closest to 7 days before it.
+// Only dates that are a fairly full capture count (at least half as many players as the latest), so a quick
+// import of a few players is not used as the week-old baseline.
+const DAY=864e5,dms=d=>Date.parse(d+'T00:00Z');
+const full=(s,ref,k)=>{const n=k?s.players.filter(p=>num(p[k])!=null).length:s.players.length;return n>0&&n*2>=ref;};
+function weekBack(list,b,k){
+ const B=list[b],ref=k?B.players.filter(p=>num(p[k])!=null).length:B.players.length,want=dms(B.date)-7*DAY;let best=-1,bd=Infinity;
+ for(let i=0;i<b;i++){if(!full(list[i],ref,k))continue;const d=Math.abs(dms(list[i].date)-want);if(d<bd||d===bd&&i>best){bd=d;best=i;}}
+ return best<0?Math.max(0,b-1):best;
+}
+// default pick: the same week as the visitors' line when there is one, else the latest date and the one a week before it
+const defPick=()=>{const w=weekly();if(w){ia=w.a;ib=w.b;}else{ib=snaps.length-1;ia=weekBack(snaps,ib);}};
+// change of a measure among players who are on both dates, so a partial capture does not look like growth
+function matched(A,B,k){
+ const m=new Map(A.players.map(p=>[String(p.name).toLowerCase(),num(p[k])]));let a=0,b=0,n=0;
+ for(const p of B.players){const x=m.get(String(p.name).toLowerCase()),y=num(p[k]);if(x!=null&&y!=null){a+=x;b+=y;n++;}}
+ return n&&a?{pct:pct(b,a),n}:null;
+}
+// visitors' one line: newest well-captured week for power, else kills
+function weekly(){
+ for(const k of ['power','kills']){
+  let b=-1;for(let i=snaps.length-1;i>=0;i--)if(full(snaps[i],snaps[i].players.length,k)){b=i;break;}
+  if(b<1)continue;const a=weekBack(snaps,b,k);if(a===b||!full(snaps[a],snaps[b].players.filter(p=>num(p[k])!=null).length,k))continue;
+  const c=matched(snaps[a],snaps[b],k);if(c)return {k,a,b,...c,days:Math.round((dms(snaps[b].date)-dms(snaps[a].date))/DAY)};
+ }
+ return null;
+}
 let snaps=sample(),ia=snaps.length-2,ib=snaps.length-1,mv='power',sortK='power',sortD=-1,open=new Set(),real=false;
 
 function load(list){
  const a=(Array.isArray(list)?list:list&&list.snaps||[]).filter(x=>x&&x.date&&Array.isArray(x.players)&&x.players.length).sort((x,y)=>x.date<y.date?-1:1);
  if(!a.length)return false;
- snaps=a;ib=a.length-1;ia=Math.max(0,a.length-2);open.clear();fillPick();render();return true;
+ snaps=a;defPick();open.clear();fillPick();render();return true;
 }
 function fillPick(){
  const o=snaps.map((s,i)=>`<option value="${i}">${esc(dayL(s.date))} · ${s.players.length} players</option>`).join('');
@@ -61,11 +88,15 @@ function diff(){
 // 1 · Dashboard
 function overview(D){
  // power when the date has it; ranking imports of the Kills tab only have kills
- const M=has(D.B.players,'power')?'power':'kills',dk=M==='power'?'dp':'dk',same=ia===ib;
+ const M=has(D.B.players,'power')&&(ia===ib||has(D.A.players,'power')||!has(D.B.players,'kills'))?'power':'kills',dk=M==='power'?'dp':'dk',same=ia===ib;
  const pA=tot(D.A,'power'),pB=tot(D.B,'power'),kA=tot(D.A,'kills'),kB=tot(D.B,'kills');
  const nA=D.A.players.length,nB=D.B.players.length,aA=avg(D.A,'power'),aB=avg(D.B,'power');
- const mA=M==='power'?pA:kA,mB=M==='power'?pB:kB,ch=mA&&mB!=null?pct(mB,mA):null;
- $('#headline').textContent=same||ch==null?`Alliance ${M} ${fmt(mB)} on ${day(D.B.date)}`:!canPick()?(Math.abs(ch)<.05?`Alliance ${M} unchanged`:`Alliance ${M} ${ch>=0?'up':'down'} by ${pf(ch).replace(/^[+−]/,'')}`) // visitors: just the change
+ const mB=M==='power'?pB:kB,mc=same?null:matched(D.A,D.B,M),ch=mc&&mc.pct;
+ const wk=n=>n>=5&&n<=9?' this week':''; // say "this week" only when the two dates are about a week apart
+ if(!canPick()){ // visitors: just the weekly change
+  const w=weekly(),WM=has(D.B.players,'power')?'power':'kills';
+  $('#headline').textContent=!w?`Alliance ${WM} ${fmt(tot(D.B,WM))}`:Math.abs(w.pct)<.05?`Alliance ${w.k} unchanged${wk(w.days)}`:`Alliance ${w.k} ${w.pct>=0?'up':'down'} by ${pf(w.pct).replace(/^[+−]/,'')}${wk(w.days)}`;
+ }else $('#headline').textContent=same||ch==null?`Alliance ${M} ${fmt(mB)} on ${day(D.B.date)}`
   :Math.abs(ch)<.05?`Alliance ${M} unchanged from ${day(D.A.date)} to ${day(D.B.date)}`:`Alliance ${M} ${ch>=0?'up':'down'} ${pf(ch).replace(/^[+−]/,'')} from ${day(D.A.date)} to ${day(D.B.date)}`;
  const up=D.rows.filter(r=>r[dk]>0).length,both=D.rows.filter(r=>r[dk]!=null).length;
  $('#subline').textContent=!canPick()?'':same?'Pick two different dates to compare.':`${up} of ${both} players who appear on both dates gained ${M}. ${D.rows.filter(r=>r.isNew).length} new, ${D.left.length} gone.`;
@@ -221,7 +252,7 @@ $('#q').oninput=()=>playerTable(diff());
 
 function gate(){
  const ok=canPick();$('#pick').hidden=!ok;
- if(!ok){ib=snaps.length-1;ia=Math.max(0,snaps.length-2);}
+ if(!ok)defPick();
 }
 function render(){gate();const D=diff();overview(D);movers(D);mix(D);arena(D);arenaPower(D);playerTable(D);}
 $('#da').onchange=e=>{ia=+e.target.value;render();};
