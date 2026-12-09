@@ -130,6 +130,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 .ranks .meter i{display:block;height:100%;background:#d94a3a;border-radius:3px}
 .ranks .v{text-align:right;font-weight:600}
 .ranks .v small{display:block;font-weight:500;color:#cbb7a6;font-size:13px}
+/* top 20: one column on phones shows the first 10, scroll inside the list for 11-20 */
+@media(max-width:719px){.ranks{columns:auto;max-height:610px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:4px}}
 
 /* 5 · Arena power: versus screen, dark in both themes */
 .ap{background:linear-gradient(115deg,rgba(34,211,238,.14) 0 38%,transparent 38% 62%,rgba(244,114,182,.14) 62%),#0b1424;color:#eaf4ff;--mu:#9fb3c8;--up:#4ade80;--dn:#fb7185}
