@@ -100,6 +100,7 @@ function overview(D){
  const dif=(b,a)=>b!=null&&a!=null?b-a:null,pc=(b,a)=>b!=null&&a?pct(b,a):null;
  const k=[['Total power',pB,dif(pB,pA),pc(pB,pA)],['Total kills',kB,dif(kB,kA),pc(kB,kA)],['Players',nB,nB-nA,null],['Average power',aB,dif(aB,aA),pc(aB,aA)]];
  $('#kpis').innerHTML=k.map(([l,v,d,p])=>`<div class="kpi"><span>${l}</span><b class="num">${fmt(v)}</b><span class="num ${cls(d)}">${same||d==null?'':(l==='Players'?(d>0?'+':d<0?'−':'±')+Math.abs(d):sg(d))+(p==null?'':` <i>${pf(p)}</i>`)}</span></div>`).join('');
+ const kp=$('#kpis');if(!canPick()){if(tf.nextElementSibling!==kp)kp.before(tf);}else if(kp.nextElementSibling!==tf)kp.after(tf); // visitors: chart right under the line
  drawTrend();
 }
 const has=(ps,k)=>ps.some(p=>num(p[k])!=null);
@@ -109,8 +110,11 @@ function pct(b,a){return a?(b-a)/a*100:0;}
 const tf=$('#trend'),tsv=tf.querySelector('svg');
 function drawTrend(){
  const W=tf.clientWidth,H=tf.clientHeight;if(!W||!H)return;
- const K=has(snaps[ib].players,'power')?'power':'kills',narrow=W<520,L=8,R=narrow?56:72,T=28,B=28;
- const v=snaps.map(s=>tot(s,K)),idx=v.map((n,i)=>n==null?-1:i).filter(i=>i>=0);
+ const pub=!canPick(),lp=pub&&latestPair(); // visitors: no dates, same measure as the line above the chart
+ const K=lp?lp.k:has(snaps[ib].players,'power')?'power':'kills',narrow=W<520,L=8,R=narrow?56:72,T=28,B=pub?12:28;
+ // skip quick partial captures (fewer than half the usual players), they would show as fake dips
+ const cnt=snaps.map(s=>s.players.filter(p=>num(p[K])!=null).length),top=Math.max(...cnt);
+ const v=snaps.map((s,i)=>cnt[i]*2>=top?tot(s,K):null),idx=v.map((n,i)=>n==null?-1:i).filter(i=>i>=0);
  if(!idx.length){tsv.innerHTML='';return;}
  const vals=idx.map(i=>v[i]),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn||mx*.05||1)*.15,lo=mn-pad,hi=mx+pad;
  const x=i=>L+(snaps.length<2?(W-L-R)/2:(W-L-R)*i/(snaps.length-1)),y=n=>T+(H-T-B)*(1-(n-lo)/(hi-lo||1));
@@ -121,10 +125,10 @@ function drawTrend(){
  +(idx.length>1?`<path d="${line} L${x(last)} ${H-B} L${x(idx[0])} ${H-B}Z" fill="url(#tg)"/><path d="${line}" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/>`:'')
  +`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="#2a313c"/>`
  +idx.map(i=>{const on=i===ia||i===ib;return `<circle cx="${x(i)}" cy="${y(v[i])}" r="${on?6:3.5}" fill="${on?'#fbbf24':'#11151c'}" stroke="#f59e0b" stroke-width="2"/>`;}).join('')
- +(()=>{const pri=[snaps.length-1,ib,ia,0,...snaps.map((_,i)=>i)],put=[];let out='';
+ +(pub?'':(()=>{const pri=[snaps.length-1,ib,ia,0,...snaps.map((_,i)=>i)],put=[];let out='';
   for(const i of pri){if(put.some(j=>Math.abs(x(j)-x(i))<(narrow?58:64)))continue;put.push(i);
    const an=i===0?'start':i===snaps.length-1&&snaps.length>1?'end':'middle';out+=`<text x="${x(i)}" y="${H-8}" text-anchor="${an}">${esc(day(snaps[i].date))}</text>`;}
-  return out;})()
+  return out;})())
  +`<text class="big" x="${x(last)+10}" y="${y(v[last])+6}">${fmt(v[last])}</text>`
  +`<text x="${L}" y="16">Total ${K} at each snapshot</text>`;
 }
