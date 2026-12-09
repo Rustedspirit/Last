@@ -37,6 +37,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
 .hbtn{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:99px;border:1px solid #f59e0b;color:#fbbf24;text-decoration:none;font-size:14px;font-weight:600}
 .whop{font-size:13px;color:#4ade80;white-space:nowrap}
+.lobtn{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid #333c4a;background:transparent;color:#cbd5e1;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.lobtn:hover{border-color:#ef4444;color:#fca5a5}
 .lockbox{background:#1b212b;color:#eef2f6;border-bottom:1px solid #2a313c;padding:0 max(5vw,16px)}
 .lockbox summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:#fbbf24;max-width:1240px;margin:0 auto}
 .lockin{max-width:1240px;margin:0 auto;padding-bottom:14px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}

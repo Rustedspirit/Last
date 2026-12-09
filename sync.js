@@ -123,6 +123,16 @@ async function tryUnlock(u,pw,name){
   const j=JSON.parse(new TextDecoder().decode(pt));
   localStorage.setItem('ghcfg',JSON.stringify({repo:j.r,token:j.t,ro:false,pw:true,who:name}));return true;}
  catch(e){return false;}}
+// Log out: forgets the login on this device only and goes back to the public view.
+// Snapshots saved on this phone and in the data repo are kept; changes not yet synced are sent first.
+async function logout(){
+ const c=GH();if(!c)return;
+ const pending=async()=>tombs().length||(await allSnaps()).some(s=>!s.pub&&(s.dirty||!s.sha));
+ if(!c.ro&&await pending()){await sync();
+  if(await pending()&&!confirm('Some changes on this phone are not synced yet. They stay saved on this phone and will sync after you log in again. Log out anyway?'))return;}
+ else if(!confirm('Log out on this phone? You will see the public view until you log in again.'))return;
+ try{if(c.who)localStorage.setItem('at_lastwho',JSON.stringify(c.who));localStorage.removeItem('ghcfg');}catch(e){}
+ location.replace(location.pathname+location.search);}
 // viewers see the data but not the upload and edit controls
 function setMode(){document.body.classList.toggle('viewer',!canEdit());}
 // on start: not connected but the site has an unlock.json → show the officer login
