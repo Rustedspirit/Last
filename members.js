@@ -31,7 +31,7 @@ function cleanName(t){
  t=String(t||'').trim().replace(/\s+/g,' ');const icon=/^[^\p{L}\p{N}\s]/u.test(t);
  t=t.replace(/^[^\p{L}\p{N}]+/u,'').replace(/^[a-z]{1,2}\s*[=≈~'’`"]+\s*/,'');if(icon)t=t.replace(/^[a-z]['’`"=\s]*(?=[^a-z])/,'').replace(/^[^\p{L}\p{N}]+/u,'');
  // the blue ♂ icon also reads as "or", "Or", "i “" or "7" glued to the name: "or RustedSpirit", "OrVM Lobo", "7ElKoko", "7'-XNumb"
- t=t.replace(/^(?:[oO]r\s*|i[\s'’"“`]+|7[\s'’"“`]*)(?=[\p{Lu}\-])/u,'');
+ t=t.replace(/^(?:[oO]r\s*|i[\s'’"“`]+|7[\s'’"“`=≈~]*)(?=[\p{Lu}\-])/u,'');
  return t.replace(/[^\p{L}\p{N}]+$/u,'').trim();}
 
 // Reads one Members screen into ar. top=true when the screen is not scrolled (the R5 leader is on screen).
@@ -41,11 +41,14 @@ async function readMembers(cv,ar,top,kind){
  for(let c=0;c<2;c++){const [x0,x1]=MEM.cols[c];
   const lines=((await wBlock.recognize(crop(cv,[x0,y0,x1,MEM.bottom],'dark',S))).data.lines||[])
    .map(l=>({t:l.text.trim(),a:y0+l.bbox.y0/(sy*S),b:y0+l.bbox.y1/(sy*S)})).filter(l=>l.t);
-  for(let i=1;i<lines.length;i++){const L=lines[i],v=arenaNum(L.t);if(!Number.isFinite(v))continue;
+  for(let i=1;i<lines.length;i++){const L=lines[i];let v=arenaNum(L.t);
+   // the "M" after the number is sometimes not read ("35 371.7"): take it as millions, checked by the closer read below
+   const noUnit=!Number.isFinite(v)&&L.t.match(/(\d{1,3})\s?[.,]\s?(\d)\s*$/);if(noUnit)v=Math.round(parseFloat(noUnit[1]+'.'+noUnit[2])*1e6);
+   if(!Number.isFinite(v))continue;
    const n=lines[i-1];if(L.a-n.b>70||Number.isFinite(arenaNum(n.t)))continue; // name is the line just above
    const name=cleanName(n.t);if(name.length<2||/^(online|r\d)\b|ago$/i.test(name))continue;
    const tight=arenaNum((await wName.recognize(crop(cv,[MEM.val[c][0],L.a-8,MEM.val[c][1],L.b+8],'dark'))).data.text);
-   found.push({name,v:Number.isFinite(tight)?tight:v,sure:tight===v,img:crop(cv,[x0,n.a-8,x1,n.b+8],0,1).toDataURL('image/jpeg',.7)});}}
+   found.push({name,v:Number.isFinite(tight)?tight:v,sure:tight===v&&!noUnit,img:crop(cv,[x0,n.a-8,x1,n.b+8],0,1).toDataURL('image/jpeg',.7)});}}
  if(top){ // R5 leader: white name on the banner, power under it
   const name=cleanName((await wName.recognize(crop(cv,MEM.leadName,'white'))).data.text),
    v=arenaNum((await wName.recognize(crop(cv,MEM.leadVal,'dark'))).data.text);
