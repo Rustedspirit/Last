@@ -1,26 +1,32 @@
-/* players.js: Manage > Players. Everyone ever seen, with search, sorting by change, charts, rename, edit stats and remove.
-   Rename also teaches the importer the new name (see learned names in core.js).
+/* players.js: Manage > Players. Everyone ever saved, as a tidy card per player: power, kills, arena 1v1 and 3v3,
+   and the 5 power categories. Each figure is the player's newest one; a small date shows when it is older than
+   the newest saved date (Members screens give power only, Kills rankings give kills only).
+   Options on each card: rename, edit stats, remove. Rename also teaches the importer the new name (see learned names in core.js).
    Edit changes one player's numbers on one saved date: power, kills, the 5 power categories, arena 1v1 and 3v3 (F1-F3).
    Arena numbers sync only to the private data repo (sync.js never puts them in public.json). */
 const pSt=pref('psort',{k:'power',d:-1});
-const P_OPTS=[{k:'power',label:'Total power'},{k:'kills',label:'Total kills'},{k:'dp',label:'Power change'},{k:'pp',label:'Power change %'},
- {k:'dk',label:'Kills change'},{k:'name',label:'Name'}];
+const P_OPTS=[{k:'power',label:'Power'},{k:'kills',label:'Kills'},{k:'a1',label:'Arena 1v1'},{k:'a3',label:'Arena 3v3'},{k:'name',label:'Name'}];
+if(!P_OPTS.some(o=>o.k===pSt.k)){pSt.k='power';pSt.d=-1;} // older saved sorts (changes) no longer exist
 let openP=new Set(),pRows=[],editP=null,editMsg=''; // editP: {key,date} of the player whose stats form is open
 const nameOf=k=>(SN.flatMap(s=>s.players).find(p=>norm(p.name)===k)||{}).name;
+const pDay=d=>{const x=new Date(d+'T00:00');return isNaN(x)?d:x.toLocaleDateString([],{month:'short',day:'numeric'});};
 
 async function renderPlayers(){
  SN=await allSnaps();
  $('#psort').innerHTML=sortBarHTML(pSt,P_OPTS);
- if(!SN.length){$('#alist').innerHTML='';$('#pl2').innerHTML='<div class="mu center" style="padding:14px">No data yet. Import a recording first.</div>';$('#pcount').textContent='';return;}
+ if(!SN.length){$('#alist').innerHTML='';$('#pl2').innerHTML='<div class="card mu center" style="padding:14px">No data yet. Upload screenshots first.</div>';$('#pcount').textContent='';return;}
  const last=SN[SN.length-1],hist=new Map();
  SN.forEach(s=>s.players.forEach(p=>{const k=norm(p.name);(hist.get(k)||hist.set(k,[]).get(k)).push({...p,date:s.date});}));
- // latest value and change for each number, skipping snapshots where it was not read (ranking screens give only one)
- const two=(h,k)=>h.filter(x=>Number.isFinite(x[k])).slice(-2);
- pRows=[...hist.entries()].map(([k,h])=>{const p=h[h.length-1],P=two(h,'power'),K=two(h,'kills');
-  const dp=P.length>1?P[1].power-P[0].power:NaN;
-  return {key:k,name:p.name,power:P.length?P[P.length-1].power:NaN,kills:K.length?K[K.length-1].kills:NaN,inLast:p.date===last.date,date:p.date,
-   dp,dk:K.length>1?K[1].kills-K[0].kills:NaN,pp:P.length>1?pct(dp,P[0].power):NaN,since:P.length>1?P[0].date:K.length>1?K[0].date:null};});
- $('#pcount').textContent=`${pRows.filter(p=>p.inLast).length} in latest (${last.date})`;
+ // newest saved figure of each kind, with the date it comes from
+ const newest=(h,ok)=>{for(let i=h.length-1;i>=0;i--)if(ok(h[i]))return h[i];return null;};
+ const fig=(h,k)=>{const r=newest(h,x=>Number.isFinite(x[k]));return r?{v:r[k],d:r.date}:{v:NaN,d:null};};
+ pRows=[...hist.entries()].map(([k,h])=>{const p=h[h.length-1],P=fig(h,'power'),K=fig(h,'kills'),A1=fig(h,'arena1v1'),A3=fig(h,'arena3v3');
+  const C=newest(h,x=>Array.isArray(x.cats)&&x.cats.length===5),F=A3.d&&h.find(x=>x.date===A3.d);
+  return {key:k,name:p.name,inLast:p.date===last.date,date:p.date,
+   power:P.v,pd:P.d,kills:K.v,kd:K.d,a1:A1.v,a1d:A1.d,a3:A3.v,a3d:A3.d,f3:F&&Array.isArray(F.arena3v3f)?F.arena3v3f:null,
+   cats:C?C.cats:null,cd:C?C.date:null};});
+ pRows.newest=last.date;
+ $('#pcount').textContent=`${pRows.length} players · ${pRows.filter(p=>p.inLast).length} on ${pDay(last.date)}`;
  drawPlayers();drawLinks();}
 
 /* ---------- saved name links (snapshot.aliases, see core.js) ---------- */
@@ -41,25 +47,35 @@ $('#alist').addEventListener('click',async e=>{const b=e.target.closest('button'
    await putSnap(addAliases(L,[[from,nn]]),false,`Name link ${from} → ${nn}`);}}
  renderPlayers();});
 
+// one stat tile: label, value, and the date it comes from when that is older than the newest saved date
+function pStat(lab,v,d,extra=''){
+ const old=d&&d!==pRows.newest;
+ return `<div class="ps"><span class="pl">${lab}</span><b class="pv${Number.isFinite(v)?'':' none'}">${short(v)}</b>${old?`<span class="pd">${pDay(d)}</span>`:''}${extra}</div>`;}
+function playerCard(p,i){
+ const open=openP.has(p.key),ed=editP&&editP.key===p.key;
+ return `<div class="pc${open?' open':''}" data-k="${esc(p.key)}">
+  <div class="ph"><span class="pr">${i+1}</span><b class="pn">${esc(p.name)}</b>${p.inLast?'':`<span class="tag">last seen ${pDay(p.date)}</span>`}
+   <button class="g pt" data-tog="${esc(p.key)}" aria-expanded="${open}">${open?'Close':'Options'}</button></div>
+  <div class="pg">${pStat('Power',p.power,p.pd)}${pStat('Kills',p.kills,p.kd)}${pStat('Arena 1v1',p.a1,p.a1d)}
+   ${pStat('Arena 3v3',p.a3,p.a3d,p.f3?`<span class="pf">${p.f3.map((v,j)=>`F${j+1} ${short(v)}`).join(' · ')}</span>`:'')}</div>
+  <div class="pcat"><div class="pch">Power categories${p.cd&&p.cd!==pRows.newest?` <span class="pd">${pDay(p.cd)}</span>`:''}</div>
+   ${p.cats?`<div class="pcg">${CATS.map((c,j)=>`<div><span class="pl">${esc(c)}</span><b class="pv">${short(p.cats[j])}</b></div>`).join('')}</div>`
+    :'<div class="mu small">Not recorded yet (only the Details screen shows them).</div>'}</div>
+  ${open?`<div class="row pa"><button class="g" data-ren="${esc(p.key)}">Rename</button><button class="g" data-ed="${esc(p.key)}">${ed?'Close edit':'Edit stats'}</button><button class="g danger" data-rm="${esc(p.key)}">Remove player</button></div>${ed?editHTML(p.key):''}`:''}
+ </div>`;}
 function drawPlayers(){
  const q=norm($('#psearch').value||'');
  // players still in the latest snapshot come first, then the rest
  const rows=sortRows(pRows.filter(p=>!q||p.key.includes(q)),pSt.k,pSt.d).sort((a,b)=>b.inLast-a.inLast);
  $('#psort').innerHTML=sortBarHTML(pSt,P_OPTS);
- $('#pl2').innerHTML=rows.length?`<table><thead><tr><th>#</th>${thS(pSt,'name','Player','nm')}${thS(pSt,'power','Power')}${thS(pSt,'dp','Power Δ')}${thS(pSt,'dk','Kills Δ')}${thS(pSt,'kills','Kills')}</tr></thead><tbody>`+
-  rows.map((p,i)=>`<tr class="d" data-k="${esc(p.key)}"><td>${i+1}</td><td class="nm"><b>${esc(p.name)}</b>${p.inLast?'':`<span class="tag">last seen ${p.date}</span>`}</td>
-   <td>${short(p.power)}</td><td>${Number.isFinite(p.dp)?dl(p.dp,(p.dp>0?'+':'')+short(p.dp)):'<span class="mu">–</span>'}</td><td>${Number.isFinite(p.dk)?dl(p.dk):'<span class="mu">–</span>'}</td><td>${fmt(p.kills)}</td></tr>`+
-   (openP.has(p.key)?`<tr class="det"><td colspan="6"><div class="dw"><b>${esc(p.name)}</b> · power ${fmt(p.power)} · kills ${fmt(p.kills)}${p.since?` · change since ${p.since}: ${fpct(p.pp)} power`:''}
-    <div class="chs">${playerCharts(p.name)}</div>
-    <div class="row"><button class="g" data-ren="${esc(p.key)}">Rename</button><button class="g" data-ed="${esc(p.key)}">${editP&&editP.key===p.key?'Close edit':'Edit'}</button><button class="g danger" data-rm="${esc(p.key)}">Remove player</button></div>${editP&&editP.key===p.key?editHTML(p.key):''}</div></td></tr>`:'')).join('')+'</tbody></table>'
-  :'<div class="mu center" style="padding:14px">No matches.</div>';}
+ $('#pl2').innerHTML=rows.length?rows.map(playerCard).join(''):'<div class="card mu center" style="padding:14px">No matches.</div>';}
 
 bindSort($('#psort'),$('#pl2'),pSt,'psort',()=>drawPlayers());
 $('#psearch').oninput=()=>drawPlayers();
 $('#pl2').addEventListener('click',async e=>{
- const b=e.target.closest('button'),tr=e.target.closest('tr.d');
- if(tr&&!b){const k=tr.dataset.k;openP.has(k)?openP.delete(k):openP.add(k);drawPlayers();return;}
+ const b=e.target.closest('button');
  if(!b)return;
+ if(b.dataset.tog){const k=b.dataset.tog;if(openP.has(k)){openP.delete(k);if(editP&&editP.key===k)editP=null;}else openP.add(k);drawPlayers();return;}
  if(b.dataset.ed){const k=b.dataset.ed;editP=editP&&editP.key===k?null:{key:k,date:null};editMsg='';drawPlayers();return;}
  if(b.dataset.esave){saveEdit();return;}
  if((b.dataset.rm||b.dataset.ren)&&!needWho())return;
@@ -117,20 +133,3 @@ async function saveEdit(){
  if(all(fs)){p.arena3v3f=fs;p.arena3v3=fs[0]+fs[1]+fs[2];}else{delete p.arena3v3f;delete p.arena3v3;}
  await putSnap(s,false,`Edited ${p.name} (${changed.join(', ')})`);
  resetSel=true;editMsg=`Saved ${changed.join(', ')} for ${p.name} on ${date}.`;await renderPlayers();window.dispatchEvent(new Event('datachanged'));}
-
-/* ---------- charts ---------- */
-function lineChart(title,pts){
- if(pts.length<2)return `<div class="mu ch">${title}: needs at least 2 snapshots</div>`;
- const W=320,H=130,L=6,R=6,T=10,B=18,vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),rg=(mx-mn)||1;
- const x=i=>L+i*(W-L-R)/(pts.length-1),y=v=>T+(H-T-B)*(1-(v-mn)/rg);
- const d=pts.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.v).toFixed(1)).join(' ');
- const area=d+` L${x(pts.length-1).toFixed(1)} ${H-B} L${x(0).toFixed(1)} ${H-B} Z`;
- const f=pts[0],l=pts[pts.length-1],c=l.v-f.v;
- return `<div class="ch"><div class="mu"><b style="color:var(--tx)">${title}</b> ${short(f.v)} → ${short(l.v)} ${dl(c,(c>0?'+':'')+short(c))}</div>
- <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${title} over time">
- ${[0,.5,1].map(t=>`<line x1="${L}" x2="${W-R}" y1="${(T+(H-T-B)*t).toFixed(1)}" y2="${(T+(H-T-B)*t).toFixed(1)}" stroke="var(--bd)" stroke-width="1"/>`).join('')}
- <path d="${area}" fill="var(--ac)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--ac)" stroke-width="2" stroke-linejoin="round"/>
- ${pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" fill="var(--card)" stroke="var(--ac)" stroke-width="2"><title>${p.d}: ${fmt(p.v)}</title></circle>`).join('')}
- <text x="${L}" y="${H-4}" font-size="10" fill="var(--mu)">${f.d}</text><text x="${W-R}" y="${H-4}" font-size="10" text-anchor="end" fill="var(--mu)">${l.d}</text></svg></div>`;}
-const pSeries=(n,k)=>SN.map(s=>{const q=s.players.find(p=>norm(p.name)===norm(n));return q&&Number.isFinite(q[k])?{d:s.date,v:q[k]}:null;}).filter(Boolean);
-const playerCharts=n=>lineChart('Power',pSeries(n,'power'))+lineChart('Kills',pSeries(n,'kills'));
