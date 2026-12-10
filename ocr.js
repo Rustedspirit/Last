@@ -87,7 +87,7 @@ async function processVideo(file,onProg,runs,rk,ar,st){
   if(!isDetails(cv)){cur=null;
    // Members screen in Arena Power mode: read it unless the list hasn't moved since the last frame
    const mode=await memMode(cv);if(mode)st.mem=mode;
-   if(st.mem!=='arena'&&st.mem!=='personal'){mfp=null;continue;}
+   if(!st.mem){mfp=null;continue;}
    const fp=rankPrint(cv);if(mfp&&fpDiff(fp,mfp)<4)continue;
    mfp=fp;await readMembers(cv,ar,mode===st.mem,st.mem);continue;}
   mfp=null;
@@ -108,22 +108,30 @@ async function loadPic(file){
  try{return await createImageBitmap(file);}catch(e){}
  return await new Promise(res=>{const u=URL.createObjectURL(file),i=new Image();
   i.onload=()=>res(i);i.onerror=()=>res(null);i.src=u;});}
+// A cropped screenshot (e.g. only the Members cards, no top bar) is much shorter than a phone screen, so the reading areas,
+// measured on a full 1179x2556 screen, wouldn't fit. Put it on a full-screen-shaped canvas (same width, filled with its own
+// background colour) just below the top bar, so the player cards land where they would on a full screenshot.
+function padCrop(bmp){
+ const w=bmp.naturalWidth||bmp.width,h=bmp.naturalHeight||bmp.height,cv=document.createElement('canvas');cv.width=w;
+ const full=Math.round(w*REF_H/REF_W),top=Math.round(270*w/REF_W),g=cv.getContext('2d',{willReadFrequently:true});
+ if(h>=full*.9||h+top>Math.round(2290*w/REF_W)){cv.height=h;g.drawImage(bmp,0,0);return cv;}
+ cv.height=full;g.drawImage(bmp,0,0);const p=g.getImageData(2,2,1,1).data;
+ g.fillStyle=`rgb(${p[0]},${p[1]},${p[2]})`;g.fillRect(0,0,w,full);g.drawImage(bmp,0,top);return cv;}
 async function processImage(file,runs,rk,ar,st){
  await initOCR();
  const c={still:true,okAll:[],name:null,img:null,file:file.name,why:'could not open the picture'};runs.push(c);
  const bmp=await loadPic(file);if(!bmp)return;
- const cv=document.createElement('canvas');cv.width=bmp.naturalWidth||bmp.width;cv.height=bmp.naturalHeight||bmp.height;
- cv.getContext('2d',{willReadFrequently:true}).drawImage(bmp,0,0);
+ const cv=padCrop(bmp);
  const rb=rankBands(cv);
  if(rb.length>=3){c.why='looked like a Ranking list, but no rows could be read';if(await readRanking(cv,rk,rb))runs.pop();return;}
  if(!isDetails(cv)){
   // Members screen: the Arena Power label may be scrolled out of view, then the mode of the earlier file counts.
   // If the blue switch check fails, read the label anyway before giving up.
+  // When the switch label can't be told apart (mode 'unknown'), the cards are still read and the upload review asks which power it is.
   let mode=await memMode(cv);if(!mode)mode=await memMode(cv,true);if(mode)st.mem=mode;
-  if(mode==='other'){c.why=`Members screen, but the switch shows “${memLabel}”. Use Personal Power or Arena Power`;return;}
   c.why='not a Details, Ranking or Members screen';
-  if(st.mem==='arena'||st.mem==='personal'){c.why='Members screen, but no player cards could be read';if(await readMembers(cv,ar,mode===st.mem,st.mem))runs.pop();}
-  else if(!mode)st.later.push({cv,c}); // maybe a scrolled Members screen: read it if a later file shows the label
+  if(st.mem){c.why='Members screen, but no player cards could be read';if(await readMembers(cv,ar,mode===st.mem,st.mem))runs.pop();}
+  else st.later.push({cv,c}); // maybe a scrolled Members screen: read it if a later file shows the label
   return;}
  c.why='Details screen, but the numbers didn’t add up';
  const r=await readNums(cv);if(!r.ok)return;
@@ -134,5 +142,8 @@ async function processFiles(files,onProg){
  for(let i=0;i<files.length;i++){const f=files[i],lab=`File ${i+1} of ${files.length}`;
   if(f.type.startsWith('video')||/\.(mp4|mov|m4v)$/i.test(f.name)){st.mem=null;await processVideo(f,(p,m)=>onProg((i+p)/files.length,`${lab}: ${m}`),runs,rk,ar,st);}
   else{onProg(i/files.length,`${lab}: reading screenshot`);await processImage(f,runs,rk,ar,st);}}
- if(st.mem==='arena'||st.mem==='personal')for(const {cv,c} of st.later)if(await readMembers(cv,ar,false,st.mem))runs.splice(runs.indexOf(c),1);
+ // screens read before any label was seen: use the label found later; if none was ever found, keep them only when
+ // they clearly hold player cards (2 or more), and let the upload review ask which power it is
+ for(const {cv,c} of st.later){const tmp=[];const n=await readMembers(cv,tmp,false,st.mem||'unknown');
+  if(n&&(st.mem||n>=2)){ar.push(...tmp);runs.splice(runs.indexOf(c),1);}}
  return mergeMembers(mergeRank(aggregate(runs),rk),ar);}

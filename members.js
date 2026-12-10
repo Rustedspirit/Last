@@ -17,18 +17,21 @@ function memBtn(cv){
  const d=g.getImageData(Math.round(x1*sx),Math.round(y1*sy),Math.round((x2-x1)*sx),Math.round((y2-y1)*sy)).data;
  let r=0,b=0,n=d.length/4;for(let i=0;i<d.length;i+=4){r+=d[i];b+=d[i+2];}
  return b/n>170&&(b-r)/n>40;}
-// 'arena' (Arena Power), 'personal' (Personal Power), 'other' for another mode, null when the label is not on screen
+// 'arena' (Arena Power), 'personal' (Personal Power), 'unknown' when the switch is there but its label can't be told apart
+// (the upload review then asks which power it is), null when the label is not on screen
 // force=true reads the label even when the button colour check fails (single screenshots: phones can shift colours a little)
 let memLabel='';
 async function memMode(cv,force){
- if(!force&&!memBtn(cv))return null;
+ const btn=force?false:memBtn(cv);if(!force&&!btn)return null;
  const t=memLabel=(await wName.recognize(crop(cv,MEM.label,0))).data.text.trim();
- return /pers|rson|sonal/i.test(t)?'personal':/arena|na.{0,3}p[o0]w/i.test(t)?'arena':/power|members/i.test(t)?'other':null;}
+ return /pers|rson|sonal/i.test(t)?'personal':/arena|na.{0,3}p[o0]w/i.test(t)?'arena':(btn||/power|members/i.test(t))?'unknown':null;}
 
 // the gender icon before a name reads as junk like "©r", so drop it
 function cleanName(t){
  t=String(t||'').trim().replace(/\s+/g,' ');const icon=/^[^\p{L}\p{N}\s]/u.test(t);
  t=t.replace(/^[^\p{L}\p{N}]+/u,'').replace(/^[a-z]{1,2}\s*[=≈~'’`"]+\s*/,'');if(icon)t=t.replace(/^[a-z]['’`"=\s]*(?=[^a-z])/,'').replace(/^[^\p{L}\p{N}]+/u,'');
+ // the blue ♂ icon also reads as "or", "Or", "i “" or "7" glued to the name: "or RustedSpirit", "OrVM Lobo", "7ElKoko", "7'-XNumb"
+ t=t.replace(/^(?:[oO]r\s*|i[\s'’"“`]+|7[\s'’"“`]*)(?=[\p{Lu}\-])/u,'');
  return t.replace(/[^\p{L}\p{N}]+$/u,'').trim();}
 
 // Reads one Members screen into ar. top=true when the screen is not scrolled (the R5 leader is on screen).
@@ -69,8 +72,19 @@ function mergeMembers(out,ar){
   else if(!e.sure)flags.push(what+' number looked unusual, please check');
   let d=out.players.find(p=>sim(p.name,name)>=.85)||out.players.find(p=>inside(p.name,name));
   if(!d){d={name,img:e.img,power:NaN,kills:NaN,cats:null,src:'members',flag:null};out.players.push(d);}
-  if(e.kind==='arena')d.arena1v1=v;
-  else if(!Number.isFinite(d.power)){d.power=v;d.powerApprox=true;}
+  // every Members-screen number keeps its power type, so the upload review can show it and let it be changed
+  // (t:null = the app couldn't tell; the review asks before saving)
+  const m={v,t:e.kind==='unknown'?null:e.kind};(d.mem=d.mem||[]).push(m);if(m.t)memApply(d,m);
   if(flags.length)d.flag=[].concat(d.flag||[],flags);});
  out.memRows=ar.length;
  return out;}
+
+// puts a Members-screen number where its power type says (arena -> arena1v1; personal -> power unless an exact one is there),
+// and takes it back out again when the type is changed in the upload review
+function memApply(p,m){
+ if(m.t==='arena')p.arena1v1=m.v;
+ else if(m.t==='personal'&&!Number.isFinite(p.power)){p.power=m.v;p.powerApprox=true;}}
+function memUnapply(p,m){
+ if(m.t==='arena'&&p.arena1v1===m.v)delete p.arena1v1;
+ else if(m.t==='personal'&&p.powerApprox&&p.power===m.v){p.power=NaN;delete p.powerApprox;}}
+function memSetType(p,m,t){memUnapply(p,m);m.t=t||null;if(m.t)memApply(p,m);}

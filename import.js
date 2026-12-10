@@ -67,36 +67,47 @@ function linkHTML(p,i){
  if(!p.linkOpen)return '';
  const c=[...known].sort((a,b)=>sim(p.name,b.name)-sim(p.name,a.name)||String(a.name).localeCompare(String(b.name)));
  return `<div class="ask">${c.length?`<select data-linkto="${i}"><option value="">Link “${esc(p.name||'?')}” to which player?</option>${c.map(q=>`<option value="${esc(q.name)}">${esc(q.name)}${Number.isFinite(q.power)?' · '+fmt(q.power)+' power':''}</option>`).join('')}</select>`:'<div class="mu">No players saved yet, so there is nobody to link to.</div>'} <button class="g" data-linkx="${i}">Cancel</button></div>`;}
+// Members-screen numbers: which power is it? Picked by the app from the switch label, changeable here; asked when the app couldn't tell.
+const PTYPES=[['personal','Personal power (total)'],['arena','Arena 1v1 power']];
+const memOpen=p=>(p.mem||[]).filter(m=>!m.t);
+function typeHTML(p,i){
+ if(!(p.mem||[]).length)return '';
+ return p.mem.map((m,j)=>`<div class="${m.t?'ptype':'ask ptype'}">${m.t?'':`<b>The app read ${fmt(m.v)} from the Members screen but couldn’t tell which power it is. Please pick:</b>`}
+  <div class="row" style="align-items:center"><label style="margin:0">Power type${p.mem.length>1?' for '+fmt(m.v):''}</label><select data-pt="${i}" data-k="${j}">${m.t?'':'<option value="" selected>Which power is this?</option>'}${PTYPES.map(([v,l])=>`<option value="${v}"${m.t===v?' selected':''}>${l}</option>`).join('')}</select></div></div>`).join('');}
 function renderReview(){
- const un=pending.filter(p=>p.need&&!p.res).length,fl=pending.filter(p=>p.flags.length).length;
- $('#sum').textContent=`${pending.length} players · ${un} to identify · ${fl} flagged`;
+ const un=pending.filter(p=>p.need&&!p.res).length,fl=pending.filter(p=>p.flags.length).length,pt=pending.filter(p=>memOpen(p).length).length;
+ $('#sum').textContent=`${pending.length} players · ${un} to identify · ${fl} flagged`+(pt?` · ${pt} power type to pick`:'');
  $('#review').hidden=false;
- $('#plist').innerHTML=pending.map((p,i)=>`<div class="card pl">
+ $('#plist').innerHTML=(pt>1?`<div class="card ask"><b>${pt} players read from the Members screen: the app couldn’t tell if the switch was on Personal Power or Arena Power.</b> Set all of them to:
+  <div class="row">${PTYPES.map(([v,l])=>`<button class="g" data-ptall="${v}">${l}</button>`).join('')}</div><div class="mu">You can still change each player below.</div></div>`:'')+pending.map((p,i)=>`<div class="card pl">
   ${p.img?`<img src="${p.img}" alt="name">`:''}
   <div style="flex:1;min-width:0"><label>Name</label><div class="row" style="flex-wrap:nowrap;margin:0"><input class="n" style="flex:1;min-width:0;width:auto" data-i="${i}" data-f="name" value="${esc(p.name)}">${p.link?'':`<button class="g" data-link="${i}" style="white-space:nowrap">Existing player</button>`}</div>
   ${linkHTML(p,i)}
   <div class="row"><div><label>Power</label><input class="v" inputmode="numeric" data-i="${i}" data-f="power" value="${Number.isFinite(p.power)?p.power:''}"></div>
   <div><label>Kills</label><input class="v" inputmode="numeric" data-i="${i}" data-f="kills" value="${Number.isFinite(p.kills)?p.kills:''}"></div>
   ${Number.isFinite(p.arena1v1)?`<div><label>Arena 1v1</label><input class="v" data-i="${i}" data-f="arena1v1" value="${Number.isFinite(p.arena1v1)?p.arena1v1:''}"></div>`:''}</div>
-  ${p.src==='members'&&fromRank(p)?`<div class="mu">From the Members screen: ${[p.powerApprox&&'total power (Personal Power)',Number.isFinite(p.arena1v1)&&'arena 1v1 power (only logged-in players see it)'].filter(Boolean).join(' and ')}, rounded like the game shows it. Compare it with the screenshot.</div>`
+  ${p.src==='members'&&fromRank(p)?`<div class="mu">From the Members screen: ${[p.powerApprox&&'total power (Personal Power)',Number.isFinite(p.arena1v1)&&'arena 1v1 power (only logged-in players see it)',memOpen(p).length&&'power of an unknown type'].filter(Boolean).join(' and ')}, rounded like the game shows it. Compare it with the screenshot.</div>`
   :fromRank(p)?`<div class="mu">From the Ranking screen: only ${[Number.isFinite(p.power)&&'power',Number.isFinite(p.kills)&&'kills'].filter(Boolean).join(' and ')||'a name'} read. These numbers have no built-in check, so compare them with the screenshot.</div>`:`<div class="cats">${CATS.map((c,j)=>`<div><label>${c}</label><input class="v" inputmode="numeric" data-i="${i}" data-c="${j}" value="${Number.isFinite((p.cats||[])[j])?p.cats[j]:''}"></div>`).join('')}</div>
   <div class="${aligned(p)?'pos':'flag'}">${aligned(p)?'✓ All 7 values line up (categories add up to total power)':`⚠ Categories add up to ${fmt(catSum(p))} but total power is ${fmt(p.power)}`}</div>`}
-  ${fromRank(p)&&!valid(p)?'<div class="flag">⚠ Enter power, kills or arena power</div>':''}
+  ${typeHTML(p,i)}
+  ${fromRank(p)&&!valid(p)&&!memOpen(p).length?'<div class="flag">⚠ Enter power, kills or arena power</div>':''}
   ${p.learned?`<div class="mu">Read as “${esc(p.learned)}”, corrected to the name learned earlier.</div>`:''}
   ${p.flags.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}
   ${p.link?'':askHTML(p,i)}
   <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('');
 }
 $('#plist').addEventListener('change',e=>{const t=e.target,d=t.dataset;
+ if(d.pt!=null){const p=pending[d.pt];memSetType(p,p.mem[d.k],t.value);renderReview();return;}
  if(d.pick!=null){pending[d.pick].pick=t.value;renderReview();return;}
  if(d.linkto!=null){const p=pending[d.linkto];if(!t.value)return;
   p.link={was:p.name,to:t.value,need:p.need,res:p.res,flags:p.flags,orig:p.orig};p.name=t.value;p.need=false;p.res=null;p.linkOpen=false;
   p.flags=p.flags.filter(f=>f!=='Duplicate name'&&!f.startsWith('Name “'));renderReview();return;}
  if(d.i==null)return;const p=pending[d.i];
  if(d.c!=null){p.cats=p.cats||[];p.cats[d.c]=toNum(t.value);renderReview();return;}
- if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():d.f==='arena1v1'?arenaIn(t.value):toNum(t.value);if(d.f!=='name')renderReview();});
+ if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():d.f==='arena1v1'?arenaIn(t.value):toNum(t.value);if(d.f==='power')delete p.powerApprox;if(d.f!=='name')renderReview();});
 $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const d=bt.dataset;
  if(d.del!=null)pending.splice(d.del,1);
+ else if(d.ptall)pending.forEach(p=>memOpen(p).forEach(m=>memSetType(p,m,d.ptall)));
  else if(d.new!=null)pending[d.new].res='new';
  else if(d.ex!=null)pending[d.ex].ex=true;
  else if(d.link!=null)pending[d.link].linkOpen=true;
@@ -110,6 +121,8 @@ $('#save').onclick=async()=>{
  if(!needWho())return;
  const date=$('#date').value;
  if(pending.some(p=>p.need&&!p.res)){alert('For each name marked “not in the last snapshot”, choose new player or existing player.');return;}
+ const npt=pending.filter(p=>memOpen(p).length).length;
+ if(npt){alert(`${npt} player(s) from the Members screen need a power type. Pick Personal power or Arena 1v1 power for each (or use “Set all of them”).`);return;}
  const bad=pending.filter(p=>!p.name||!valid(p));
  if(bad.length){alert(`${bad.length} player(s) are missing a name, or their values don’t line up (the 5 categories must add up to total power; ranking and arena players need power, kills or arena power). Fix or remove them.`);return;}
  const all=await allSnaps(),old=all.find(s=>s.date===date);
