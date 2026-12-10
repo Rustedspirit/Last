@@ -14,15 +14,19 @@ function matchAgainst(players,prev,learned){
    prev.players.forEach(q=>{if(taken.has(q))return;const s=sim(p.name,q.name);if(s>bs){bs=s;best=q;}});
    if(best&&bs>=.6){taken.add(best);m.set(p,[best,bs]);}});
   players.forEach(p=>{const mm=m.get(p);if(!mm){p.need=true;return;}const [q,s]=mm;
-   if(s<1){p.flags.push(`Name “${p.name}” matched to “${q.name}”`);p.name=q.name;}
-   if(Number.isFinite(p.kills)&&p.kills<q.kills)p.flags.push('Kills went down since last snapshot');
-   if(Number.isFinite(p.power)&&q.power>0&&p.power<q.power*.8)p.flags.push('Power dropped more than 20%');
-   if(q.kills>0&&p.kills>q.kills*2)p.flags.push('Kills more than doubled');});
+   // a close but different name (a letter or two off) is never matched silently: the review asks "Is this …?"
+   if(s<1){p.verify={to:q.name,q,ans:null,off:lev(norm(p.name),norm(q.name))};return;}
+   checkStats(p,q);});
   prevLeft=prev.players.filter(q=>!taken.has(q));
  }
  const seen={};players.forEach(p=>{const k=norm(p.name);if(k)(seen[k]=seen[k]||[]).push(p);});
  Object.values(seen).forEach(a=>{if(a.length>1)a.forEach(p=>p.flags.push('Duplicate name'));});
  return players;}
+
+function checkStats(p,q){
+ if(Number.isFinite(p.kills)&&p.kills<q.kills)p.flags.push('Kills went down since last snapshot');
+ if(Number.isFinite(p.power)&&q.power>0&&p.power<q.power*.8)p.flags.push('Power dropped more than 20%');
+ if(q.kills>0&&p.kills>q.kills*2)p.flags.push('Kills more than doubled');}
 
 /* ---------- import UI ---------- */
 let pending=[],known=[];
@@ -43,7 +47,7 @@ $('#go').onclick=async()=>{
   const snaps=await allSnaps();const prev=roster(snaps,date);
   pending=matchAgainst(players,prev,learnedNames(snaps));known=knownNames(snaps);
   $('#stat').textContent=`Done: ${pending.length} players read.`+(out.memRows?` ${out.memRows} Members-screen card(s) read.`:'')+(out.skipped?` ${out.skipped} screen(s) skipped`+(out.why&&out.why.length?` (${out.why.join('; ')}).`:` (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`):'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
-  pending.sort((a,b)=>(b.flags.length+(b.need?2:0))-(a.flags.length+(a.need?2:0)));renderReview();
+  const w=p=>p.flags.length+(p.need||(p.verify&&!p.verify.ans)?2:0);pending.sort((a,b)=>w(b)-w(a));renderReview();
  }catch(e){$('#stat').textContent='Error: '+e.message;}
  $('#go').disabled=false;$('#prog').hidden=true;
 };
@@ -60,6 +64,12 @@ function candidates(p){
  const all=new Map();prevLeft.concat(known).forEach(q=>{const k=norm(q.name);if(q.name&&!used.has(k)&&!all.has(k))all.set(k,q);});
  const pw=q=>Number.isFinite(q.power)&&Number.isFinite(p.power)?Math.abs(q.power-p.power):Infinity;
  return [...all.values()].sort((a,b)=>left.has(norm(b.name))-left.has(norm(a.name))||sim(p.name,b.name)-sim(p.name,a.name)||pw(a)-pw(b)||String(a.name).localeCompare(String(b.name)));}
+// "Is this STINKY001?" for a name close to a saved player. Yes = same player (the reading is learned on save), No = ask new or which player
+function verifyHTML(p,i){const v=p.verify;
+ if(!v||v.ans==='no')return '';
+ if(v.ans==='yes')return `<div class="ask"><span class="pos">✓ Same player as “${esc(v.to)}”. “${esc(v.was)}” will be recognised next time.</span> <button class="g" data-vu="${i}">Change</button></div>`;
+ return `<div class="ask"><b>Is “${esc(p.name||'?')}” the saved player “${esc(v.to)}”?</b><div class="mu">The names are ${v.off>2?'similar':v.off+' letter'+(v.off>1?'s':'')+' apart'}${Number.isFinite(v.q.power)?`. “${esc(v.to)}” last had ${fmt(v.q.power)} power`:''}.</div>
+  <div class="row"><button class="g" data-vy="${i}">Yes, “${esc(v.to)}”</button><button class="g" data-vn="${i}">No, someone else</button></div></div>`;}
 function askHTML(p,i){
  if(!p.need)return '';
  if(p.res){const t=p.res==='new'?'New player':`Existing player “${esc(p.res.from)}” (${p.res.mode==='changed'?'changed their name':'name was misread'})`;
@@ -83,7 +93,7 @@ function typeHTML(p,i){
  return p.mem.map((m,j)=>`<div class="${m.t?'ptype':'ask ptype'}">${m.t?'':`<b>The app read ${fmt(m.v)} from the Members screen but couldn’t tell which power it is. Please pick:</b>`}
   <div class="row" style="align-items:center"><label style="margin:0">Power type${p.mem.length>1?' for '+fmt(m.v):''}</label><select data-pt="${i}" data-k="${j}">${m.t?'':'<option value="" selected>Which power is this?</option>'}${PTYPES.map(([v,l])=>`<option value="${v}"${m.t===v?' selected':''}>${l}</option>`).join('')}</select></div></div>`).join('');}
 function renderReview(){
- const un=pending.filter(p=>p.need&&!p.res).length,fl=pending.filter(p=>p.flags.length).length,pt=pending.filter(p=>memOpen(p).length).length;
+ const un=pending.filter(p=>p.need&&!p.res||p.verify&&!p.verify.ans).length,fl=pending.filter(p=>p.flags.length).length,pt=pending.filter(p=>memOpen(p).length).length;
  $('#sum').textContent=`${pending.length} players · ${un} to identify · ${fl} flagged`+(pt?` · ${pt} power type to pick`:'');
  $('#review').hidden=false;
  $('#plist').innerHTML=(pt>1?`<div class="card ask"><b>${pt} players read from the Members screen: the app couldn’t tell if the switch was on Personal Power or Arena Power.</b> Set all of them to:
@@ -102,7 +112,7 @@ function renderReview(){
   ${fromRank(p)&&!valid(p)&&!memOpen(p).length?'<div class="flag">⚠ Enter power, kills or arena power</div>':''}
   ${p.learned?`<div class="mu">Read as “${esc(p.learned)}”, corrected to the name learned earlier.</div>`:''}
   ${p.flags.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}
-  ${p.link?'':askHTML(p,i)}
+  ${p.link?'':verifyHTML(p,i)+askHTML(p,i)}
   <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('')
   +'<div class="row"><button class="g" data-addp="1">+ Add a player by hand</button></div>';
 }
@@ -110,7 +120,7 @@ $('#plist').addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.pt!=null){const p=pending[d.pt];memSetType(p,p.mem[d.k],t.value);renderReview();return;}
  if(d.pick!=null){pending[d.pick].pick=t.value;renderReview();return;}
  if(d.linkto!=null){const p=pending[d.linkto];if(!t.value)return;
-  p.link={was:p.name,to:t.value,need:p.need,res:p.res,flags:p.flags,orig:p.orig};p.name=t.value;p.need=false;p.res=null;p.linkOpen=false;
+  p.link={was:p.name,to:t.value,need:p.need,res:p.res,flags:p.flags,orig:p.orig,verify:p.verify};p.name=t.value;p.need=false;p.res=null;p.verify=null;p.linkOpen=false;
   p.flags=p.flags.filter(f=>f!=='Duplicate name'&&!f.startsWith('Name “'));renderReview();return;}
  if(d.i==null)return;const p=pending[d.i];
  if(d.c!=null){p.cats=p.cats||[];p.cats[d.c]=toNum(t.value);renderReview();return;}
@@ -124,7 +134,11 @@ $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(
  else if(d.ex!=null)pending[d.ex].ex=true;
  else if(d.link!=null)pending[d.link].linkOpen=true;
  else if(d.linkx!=null)pending[d.linkx].linkOpen=false;
- else if(d.unlink!=null){const p=pending[d.unlink],l=p.link;p.name=l.was;p.need=l.need;p.res=l.res;p.flags=l.flags;p.orig=l.orig;p.link=null;}
+ else if(d.unlink!=null){const p=pending[d.unlink],l=p.link;p.name=l.was;p.need=l.need;p.res=l.res;p.flags=l.flags;p.orig=l.orig;p.verify=l.verify;p.link=null;}
+ else if(d.vy!=null){const p=pending[d.vy],v=p.verify;v.ans='yes';v.was=p.name;v.flags=p.flags.slice();p.name=v.to;checkStats(p,v.q);}
+ else if(d.vn!=null){const p=pending[d.vn];p.verify.ans='no';p.need=true;p.res=null;}
+ else if(d.vu!=null){const p=pending[d.vu],v=p.verify;p.name=v.was;p.flags=v.flags;v.ans=null;}
+ else if(d.undo!=null&&pending[d.undo].verify&&pending[d.undo].verify.ans==='no'&&!pending[d.undo].res){const p=pending[d.undo];p.verify.ans=null;p.need=false;}
  else if(d.undo!=null){const p=pending[d.undo];if(p.orig!=null){p.name=p.orig;p.orig=null;}p.res=null;p.ex=false;p.pick='';}
  else if(d.mode){const p=pending[d.i];p.res={from:p.pick,mode:d.mode};if(d.mode==='misread'){p.orig=p.name;p.name=p.pick;}}
  else return;
@@ -132,6 +146,7 @@ $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(
 $('#save').onclick=async()=>{
  if(!needWho())return;
  const date=$('#date').value;
+ if(pending.some(p=>p.verify&&!p.verify.ans)){alert('Some names are close to a saved player. Answer “Is this …?” for each of them first.');return;}
  if(pending.some(p=>p.need&&!p.res)){alert('For each name marked “not a saved player yet”, choose new player or existing player.');return;}
  const npt=pending.filter(p=>memOpen(p).length).length;
  if(npt){alert(`${npt} player(s) from the Members screen need a power type. Pick Personal power or Arena 1v1 power for each (or use “Set all of them”).`);return;}
