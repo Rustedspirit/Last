@@ -49,7 +49,7 @@ $('#go').onclick=async()=>{
 };
 const catSum=p=>(p.cats||[]).reduce((a,b)=>a+b,0);
 // ranking rows: only power and/or kills, nothing to cross-check
-const fromRank=p=>(p.src==='rank'||p.src==='members')&&!(Array.isArray(p.cats)&&p.cats.some(Number.isFinite));
+const fromRank=p=>(p.src==='rank'||p.src==='members'||p.src==='manual')&&!(Array.isArray(p.cats)&&p.cats.some(Number.isFinite));
 const valid=p=>fromRank(p)?(Number.isFinite(p.power)||Number.isFinite(p.kills)||Number.isFinite(p.arena1v1)):aligned(p);
 // arena power can be typed like the game shows it (218.1M) or in full
 const arenaIn=t=>{const v=typedPower(t);return Number.isFinite(v)?v:toNum(t);};
@@ -93,8 +93,9 @@ function renderReview(){
   ${linkHTML(p,i)}
   <div class="row"><div><label>Power</label><input class="v" inputmode="numeric" data-i="${i}" data-f="power" value="${Number.isFinite(p.power)?p.power:''}"></div>
   <div><label>Kills</label><input class="v" inputmode="numeric" data-i="${i}" data-f="kills" value="${Number.isFinite(p.kills)?p.kills:''}"></div>
-  ${Number.isFinite(p.arena1v1)?`<div><label>Arena 1v1</label><input class="v" data-i="${i}" data-f="arena1v1" value="${Number.isFinite(p.arena1v1)?p.arena1v1:''}"></div>`:''}</div>
-  ${p.src==='members'&&fromRank(p)?`<div class="mu">From the Members screen: ${[p.powerApprox&&'total power (Personal Power)',Number.isFinite(p.arena1v1)&&'arena 1v1 power (only logged-in players see it)',memOpen(p).length&&'power of an unknown type'].filter(Boolean).join(' and ')}, rounded like the game shows it. Compare it with the screenshot.</div>`
+  ${Number.isFinite(p.arena1v1)||p.src==='manual'?`<div><label>Arena 1v1</label><input class="v" data-i="${i}" data-f="arena1v1" value="${Number.isFinite(p.arena1v1)?p.arena1v1:''}"></div>`:''}</div>
+  ${p.src==='manual'?'<div class="mu">Added by hand. Fill in what you know: power, kills and/or arena 1v1 power (218.1M or the full number).</div>'
+  :p.src==='members'&&fromRank(p)?`<div class="mu">From the Members screen: ${[p.powerApprox&&'total power (Personal Power)',Number.isFinite(p.arena1v1)&&'arena 1v1 power (only logged-in players see it)',memOpen(p).length&&'power of an unknown type'].filter(Boolean).join(' and ')}, rounded like the game shows it. Compare it with the screenshot.</div>`
   :fromRank(p)?`<div class="mu">From the Ranking screen: only ${[Number.isFinite(p.power)&&'power',Number.isFinite(p.kills)&&'kills'].filter(Boolean).join(' and ')||'a name'} read. These numbers have no built-in check, so compare them with the screenshot.</div>`:`<div class="cats">${CATS.map((c,j)=>`<div><label>${c}</label><input class="v" inputmode="numeric" data-i="${i}" data-c="${j}" value="${Number.isFinite((p.cats||[])[j])?p.cats[j]:''}"></div>`).join('')}</div>
   <div class="${aligned(p)?'pos':'flag'}">${aligned(p)?'✓ All 7 values line up (categories add up to total power)':`⚠ Categories add up to ${fmt(catSum(p))} but total power is ${fmt(p.power)}`}</div>`}
   ${typeHTML(p,i)}
@@ -102,7 +103,8 @@ function renderReview(){
   ${p.learned?`<div class="mu">Read as “${esc(p.learned)}”, corrected to the name learned earlier.</div>`:''}
   ${p.flags.map(f=>`<div class="flag">⚠ ${esc(f)}</div>`).join('')}
   ${p.link?'':askHTML(p,i)}
-  <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('');
+  <div class="row"><button class="g danger" data-del="${i}">Remove</button></div></div></div>`).join('')
+  +'<div class="row"><button class="g" data-addp="1">+ Add a player by hand</button></div>';
 }
 $('#plist').addEventListener('change',e=>{const t=e.target,d=t.dataset;
  if(d.pt!=null){const p=pending[d.pt];memSetType(p,p.mem[d.k],t.value);renderReview();return;}
@@ -112,9 +114,11 @@ $('#plist').addEventListener('change',e=>{const t=e.target,d=t.dataset;
   p.flags=p.flags.filter(f=>f!=='Duplicate name'&&!f.startsWith('Name “'));renderReview();return;}
  if(d.i==null)return;const p=pending[d.i];
  if(d.c!=null){p.cats=p.cats||[];p.cats[d.c]=toNum(t.value);renderReview();return;}
- if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():d.f==='arena1v1'?arenaIn(t.value):toNum(t.value);if(d.f==='power')delete p.powerApprox;if(d.f!=='name')renderReview();});
+ if(!d.f)return;p[d.f]=d.f==='name'?t.value.trim():d.f==='arena1v1'||d.f==='power'?arenaIn(t.value):toNum(t.value);if(d.f==='power')delete p.powerApprox;if(d.f!=='name')renderReview();});
 $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;const d=bt.dataset;
  if(d.del!=null)pending.splice(d.del,1);
+ else if(d.addp){pending.push({name:'',power:NaN,kills:NaN,cats:null,src:'manual',flags:[],need:false});renderReview();
+  const ns=document.querySelectorAll('#plist input.n'),n=ns[ns.length-1];if(n){n.scrollIntoView({block:'center'});n.focus();}return;}
  else if(d.ptall)pending.forEach(p=>memOpen(p).forEach(m=>memSetType(p,m,d.ptall)));
  else if(d.new!=null)pending[d.new].res='new';
  else if(d.ex!=null)pending[d.ex].ex=true;
