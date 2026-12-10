@@ -46,7 +46,7 @@ function prevFull(list,b,k){
  for(let i=b-1;i>=0;i--)if(full(list[i],ref,k))return i;
  return Math.max(0,b-1);
 }
-const defPick=()=>{const w=latestPair();if(w){ia=w.a;ib=w.b;}else{ib=snaps.length-1;ia=prevFull(snaps,ib);}};
+const defPick=()=>{const w=latestPair(true);if(w){ia=w.a;ib=w.b;}else{ib=snaps.length-1;ia=prevFull(snaps,ib);}};
 // change of a measure among players who are on both dates, so a partial capture does not look like growth
 // Names match without case, spaces or symbols ("-WolfEyes-" = "WolfEyes"), and through the saved name links
 let AL={};
@@ -63,11 +63,11 @@ function lastWith(i,k){
  return -1;
 }
 // visitors' one line: newest two well-captured snapshots for power, else kills
-function latestPair(){
+function latestPair(loose){
  for(const k of ['power','kills']){
   let b=-1;for(let i=snaps.length-1;i>=0;i--)if(full(snaps[i],snaps[i].players.length,k)){b=i;break;}
   if(b<1)continue;const a=prevFull(snaps,b,k);if(a===b||!full(snaps[a],snaps[b].players.filter(p=>num(p[k])!=null).length,k))continue;
-  const c=matched(snaps[a],snaps[b],k);if(c)return {k,a,b,...c};
+  const c=matched(snaps[a],snaps[b],k);if(c&&(c.d||loose))return {k,a,b,...c}; // identical totals: same screenshots saved twice, try the other stat
  }
  return null;
 }
@@ -88,22 +88,38 @@ function diff(){
   return {name:p.name,power:num(p.power),kills:num(p.kills),cats:p.cats||null,dp:q&&num(p.power)!=null&&num(q.power)!=null?p.power-q.power:null,dk:q&&num(p.kills)!=null&&num(q.kills)!=null?p.kills-q.kills:null,
    dc:q&&p.cats&&q.cats?p.cats.map((c,i)=>c-q.cats[i]):null,isNew:!q,
    a1:num(p.arena1v1),a3:num(p.arena3v3),f3:Array.isArray(p.arena3v3f)?p.arena3v3f:null,da1:q&&num(p.arena1v1)!=null&&num(q.arena1v1)!=null?p.arena1v1-q.arena1v1:null,da3:q&&num(p.arena3v3)!=null&&num(q.arena3v3)!=null?p.arena3v3-q.arena3v3:null};});
- const inB=new Set(B.players.map(p=>key(p.name)));
- return {A,B,rows,left:A.players.filter(p=>!inB.has(key(p.name)))};
+ const inB=new Set(B.players.map(p=>key(p.name))),pair={};
+ // A date without kills (Members screen) or without power (Kills ranking): take that stat's change from the
+ // newest dates that have it, e.g. kills from Nov 30 to Dec 7 when Dec 10 only has power.
+ const lo=Math.min(ia,ib),hi=Math.max(ia,ib);
+ for(const [k,d] of [['power','dp'],['kills','dk']]){
+  // headline only: the alliance's newest two dates that have this stat
+  if(ia!==ib&&!rows.some(r=>r[d]!=null)){const b=lastWith(hi,k);let a=lastWith(lo,k);if(b>=0&&a>=b)a=b>0?lastWith(b-1,k):-1;if(a>=0&&b>a)pair[k]={a,b};}
+  // Each player's own data: their newest figure up to the To date, and the change from their own
+  // figure at the From date (or, if their newest is already that old, from their capture before it).
+  const hist=new Map();
+  for(let j=0;j<=hi;j++)for(const p of snaps[j].players){const v=num(p[k]);if(v==null)continue;const n=key(p.name);if(!hist.has(n))hist.set(n,[]);hist.get(n).push([j,v]);}
+  rows.forEach(r=>{const h=hist.get(key(r.name));if(!h)return;const [jb,vb]=h[h.length-1];r[k]=vb;if(jb!==hi)r[k[0]+'At']=snaps[jb].date;
+   if(ia===ib)return;const lim=jb>lo?lo:jb-1;let pa=null;for(const e of h)if(e[0]<=lim)pa=e;r[d]=pa?vb-pa[1]:null;});
+ }
+ return {A,B,rows,pair,left:A.players.filter(p=>!inB.has(key(p.name)))};
 }
 
 // 1 · Dashboard
-function overview(D){
+function overview(D,force){
  // power when the date has it; ranking imports of the Kills tab only have kills
- const M=has(D.B.players,'power')&&(ia===ib||has(D.A.players,'power')||!has(D.B.players,'kills'))?'power':'kills',dk=M==='power'?'dp':'dk',same=ia===ib;
+ const M=force||(has(D.B.players,'power')&&(ia===ib||has(D.A.players,'power')||!has(D.B.players,'kills'))?'power':'kills'),dk=M==='power'?'dp':'dk',same=ia===ib;
  const pA=tot(D.A,'power'),pB=tot(D.B,'power'),kA=tot(D.A,'kills'),kB=tot(D.B,'kills');
  const nA=D.A.players.length,nB=D.B.players.length,aA=avg(D.A,'power'),aB=avg(D.B,'power');
- const mB=M==='power'?pB:kB,mc=same?null:matched(D.A,D.B,M),ch=mc&&mc.pct;
+ const cmp=k=>{const P=D.pair[k];return matched(P?snaps[P.a]:D.A,P?snaps[P.b]:D.B,k);};
+ if(!force&&!same){const c=cmp(M),o=M==='power'?'kills':'power';if(!(c&&c.d)){const co=cmp(o);if(co&&co.d)return overview(D,o);}} // nothing changed in this stat: lead with the other one // nothing changed in this stat: lead with the other one
+ const P=D.pair[M],DA=P?snaps[P.a]:D.A,DB=P?snaps[P.b]:D.B;
+ const mB=M==='power'?pB:kB,mc=same?null:matched(DA,DB,M),ch=mc&&mc.pct;
  if(!canPick()){ // visitors: just the change
   const w=latestPair(),WM=has(D.B.players,'power')?'power':'kills';
   $('#headline').textContent=!w?`Alliance ${WM} ${fmt(tot(D.B,WM))}`:Math.abs(w.pct)<.05?`Alliance ${w.k} unchanged`:`Alliance ${w.k} ${w.pct>=0?'up':'down'} by ${pf(w.pct).replace(/^[+−]/,'')}`;
- }else $('#headline').textContent=same||ch==null?`Alliance ${M} ${fmt(mB)} on ${day(D.B.date)}`
-  :Math.abs(ch)<.05?`Alliance ${M} unchanged from ${day(D.A.date)} to ${day(D.B.date)}`:`Alliance ${M} ${ch>=0?'up':'down'} ${pf(ch).replace(/^[+−]/,'')} from ${day(D.A.date)} to ${day(D.B.date)}`;
+ }else $('#headline').textContent=same||ch==null?`Alliance ${M} ${fmt(mB??tot(DB,M))} on ${day(DB.date)}`
+  :Math.abs(ch)<.05?`Alliance ${M} unchanged from ${day(DA.date)} to ${day(DB.date)}`:`Alliance ${M} ${ch>=0?'up':'down'} ${pf(ch).replace(/^[+−]/,'')} from ${day(DA.date)} to ${day(DB.date)}`;
  const up=D.rows.filter(r=>r[dk]>0).length,both=D.rows.filter(r=>r[dk]!=null).length;
  const NW=`${D.rows.filter(r=>r.isNew).length} new, ${D.left.length} gone.`,OT=M==='power'?'kills':'power';
  $('#subline').textContent=!canPick()?'':same?'Pick two different dates to compare.'
@@ -113,7 +129,7 @@ function overview(D){
  // The change counts only players on both dates, so new or missing players don't skew it.
  const card=(l,k)=>{
   const lo=Math.min(ia,ib),hi=Math.max(ia,ib),b=lastWith(hi,k);if(b<0)return [l,null,null,null,''];
-  const a=lastWith(lo,k),v=tot(snaps[b],k),c=!same&&a>=0&&a<b?matched(snaps[a],snaps[b],k):null;
+  let a=lastWith(lo,k);if(a>=b)a=b>0?lastWith(b-1,k):-1;const v=tot(snaps[b],k),c=!same&&a>=0&&a<b?matched(snaps[a],snaps[b],k):null;
   return [l,v,c?c.d:null,c?c.pct:null,b===hi?'':canPick()?`on ${day(snaps[b].date)}`:'from an earlier capture'];
  };
  const k=[card('Total power','power'),card('Total kills','kills'),['Players',nB,nB-nA,null,''],['Average power',aB,same||aB==null||aA==null?null:aB-aA,same||aB==null||!aA?null:pct(aB,aA),'']];
@@ -155,14 +171,14 @@ const trendObs=new ResizeObserver(drawTrend);trendObs.observe(tf);
 // 2 · Front line
 function seg(){$('#mvp').setAttribute('aria-pressed',mv==='power');$('#mvk').setAttribute('aria-pressed',mv==='kills');}
 function movers(D){
- if(mv==='power'&&!D.rows.some(r=>r.dp!=null)&&D.rows.some(r=>r.dk!=null)){mv='kills';seg();}
+ if(mv==='power'&&!D.rows.some(r=>r.dp)&&D.rows.some(r=>r.dk)){mv='kills';seg();} // no power changes at all: show kills
  const key=mv==='power'?'dp':'dk',rows=D.rows.filter(r=>r[key]!=null);
  const g=[...rows].filter(r=>r[key]>0).sort((p,q)=>q[key]-p[key]).slice(0,8),d=[...rows].filter(r=>r[key]<0).sort((p,q)=>p[key]-q[key]).slice(0,8);
  const top=Math.max(1,...g.map(r=>r[key]),...d.map(r=>-r[key]));
  const bar=(r,neg)=>`<div class="row ${neg?'dn':''}"><span class="nm">${esc(r.name)}</span><span class="tr"><span class="br${neg?' neg':''}" style="width:${(Math.abs(r[key])/top*100).toFixed(1)}%"></span></span><span class="v num ${neg?'dn':'up'}">${sg(r[key])}</span></div>`;
  $('#gains').innerHTML=g.length?g.map(r=>bar(r,false)).join(''):'<p class="empty">No gains between these dates.</p>';
  $('#drops').innerHTML=d.length?d.map(r=>bar(r,true)).join(''):`<p class="empty">Nobody lost ${mv} between these dates.</p>`;
- $('#mvhead').textContent=ia===ib?'Pick two dates to see who pushed forward':g.length?`${g[0].name} pushed furthest: ${sg(g[0][key])} ${mv}`:`No ${mv} gains from ${day(D.A.date)} to ${day(D.B.date)}`;
+ $('#mvhead').textContent=ia===ib?'Pick two dates to see who pushed forward':g.length?`${g[0].name} pushed furthest: ${sg(g[0][key])} ${mv}`:canPick()?`No ${mv} gains from ${day((D.pair[mv]?snaps[D.pair[mv].a]:D.A).date)} to ${day((D.pair[mv]?snaps[D.pair[mv].b]:D.B).date)}`:`No ${mv} gains yet`;
 }
 $('#mvp').onclick=()=>{mv='power';seg();movers(diff());};
 $('#mvk').onclick=()=>{mv='kills';seg();movers(diff());};
@@ -263,7 +279,7 @@ function playerTable(D){
  $('#playershead').textContent=`Players on ${day(D.B.date)}: ${D.rows.length}`;
  document.querySelectorAll('#tbl th').forEach(th=>{if(th.dataset.k===SK)th.setAttribute('aria-sort',sortD>0?'ascending':'descending');else th.removeAttribute('aria-sort');});
  $('#tbl tbody').innerHTML=rows.length?rows.map(r=>{const n=esc(r.name),o=open.has(r.name);
-  return `<tr class="m" data-n="${n}" aria-expanded="${o}"><td><span class="rk">${rank.get(r.name)}.</span> ${n}${r.isNew?'<span class="badge">New</span>':''}</td><td class="num">${fmt(r.power)}</td><td class="num ${cls(r.dp)}">${sg(r.dp)}</td><td class="num">${fmt(r.kills)}</td><td class="num ${cls(r.dk)}">${sg(r.dk)}</td>${ar?`<td class="num">${fmt(r.a1)}</td><td class="num">${fmt(r.a3)}</td>`:''}</tr>`
+  return `<tr class="m" data-n="${n}" aria-expanded="${o}"><td><span class="rk">${rank.get(r.name)}.</span> ${n}${r.isNew?'<span class="badge">New</span>':''}</td><td class="num">${fmt(r.power)}${r.pAt&&canPick()?`<small class="at">${esc(day(r.pAt))}</small>`:''}</td><td class="num ${cls(r.dp)}">${sg(r.dp)}</td><td class="num">${fmt(r.kills)}${r.kAt&&canPick()?`<small class="at">${esc(day(r.kAt))}</small>`:''}</td><td class="num ${cls(r.dk)}">${sg(r.dk)}</td>${ar?`<td class="num">${fmt(r.a1)}</td><td class="num">${fmt(r.a3)}</td>`:''}</tr>`
   +(o?`<tr class="x"><td colspan="${nc}">${r.cats?`<div class="cg">${CATS.map((c,i)=>`<span>${c}: <b class="num">${fmt(r.cats[i])}</b> <span class="num ${cls(r.dc&&r.dc[i])}">${r.dc?sg(r.dc[i]):''}</span></span>`).join('')}</div>`:'No categories: this player came from a ranking screen.'}${showArena()&&(r.a1!=null||r.a3!=null)?`<div class="cg" style="margin-top:6px"><span>Arena 1v1: <b class="num">${fmt(r.a1)}</b></span><span>Arena 3v3: <b class="num">${fmt(r.a3)}</b>${r.f3?` (${r.f3.map((v,j)=>`F${j+1} ${fmt(v)}`).join(' + ')})`:''}</span></div>`:''}</td></tr>`:'');}).join('')
   :`<tr><td colspan="${nc}" class="empty">No player matches that name.</td></tr>`;
  $('#left').textContent=D.left.length?`Not on ${day(D.B.date)} (were on ${day(D.A.date)}): ${D.left.map(p=>p.name).join(', ')}`:'';
