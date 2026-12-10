@@ -197,8 +197,8 @@ function apRow(D,k,label,el){
  const rows=D.rows.filter(r=>r[k]!=null).sort((a,b)=>b[k]-a[k]),dk='d'+k;
  if(!rows.length){el.innerHTML=`<div class="apm"><b>${label}</b></div><p class="empty">No ${label} arena power recorded on ${esc(day(D.B.date))}.</p>`;return null;}
  const tot=sum(rows,r=>r[k]),dt=sum(rows,r=>r[dk]);
- el.innerHTML=`<div class="apm"><b>${label}</b><span>Alliance total <strong class="num">${fmt(tot)}</strong> <span class="num ${cls(dt)}">${ia===ib?'':sg(dt)}</span> · ${rows.length} players</span></div>`
- +`<div class="apcards scroll">${rows.slice(0,10).map((r,i)=>`<div class="apc${i<3?' t'+(i+1):''}"><span class="r">#${i+1}</span><span class="n">${esc(r.name)}</span><b class="num">${fmt(r[k])}</b>${k==='a3'&&r.f3?`<span class="f num">${r.f3.map((v,j)=>`F${j+1} ${fmt(v)}`).join(' · ')}</span>`:''}<span class="d num ${cls(r[dk])}">${r[dk]==null?'new':ia===ib?'':sg(r[dk])}</span></div>`).join('')}</div>`;
+ el.innerHTML=`<div class="apm"><b>${label}</b><span>Alliance total <strong class="num">${fmt(tot)}</strong> <span class="num ${cls(dt)}">${ia===ib?'':sg(dt)}</span> · ${rows.length} players</span>${rows.length>3?'<span class="aph">Slide for all players →</span>':''}</div>`
+ +`<div class="apcards scroll">${rows.map((r,i)=>`<div class="apc${i<3?' t'+(i+1):''}"><span class="r">#${i+1}</span><span class="n">${esc(r.name)}</span><b class="num">${fmt(r[k])}</b>${k==='a3'&&r.f3?`<span class="f num">${r.f3.map((v,j)=>`F${j+1} ${fmt(v)}`).join(' · ')}</span>`:''}<span class="d num ${cls(r[dk])}">${r[dk]==null?'new':ia===ib?'':sg(r[dk])}</span></div>`).join('')}</div>`;
  return rows[0];
 }
 function arenaPower(D){
@@ -258,12 +258,14 @@ function playerTable(D){
  const SK=sortK==='power'&&!has(D.B.players,'power')?'kills':sortK; // no power on this date: rank by kills
  rows.sort((a,b)=>{const x=a[SK],y=b[SK];if(SK==='name')return sortD*String(x).localeCompare(String(y));return sortD*((x??-1e18)-(y??-1e18))||String(a.name).localeCompare(String(b.name));});
  const RK=has(D.B.players,'power')?'power':'kills',rank=new Map([...D.rows].sort((a,b)=>(b[RK]??-1)-(a[RK]??-1)).map((r,i)=>[r.name,i+1]));
+ // logged-in players also get Arena 1v1 and 3v3 columns (sortable); visitors never see arena power
+ const ar=showArena(),nc=ar?7:5;document.querySelectorAll('#tbl .arc').forEach(th=>th.hidden=!ar);
  $('#playershead').textContent=`Players on ${day(D.B.date)}: ${D.rows.length}`;
  document.querySelectorAll('#tbl th').forEach(th=>{if(th.dataset.k===SK)th.setAttribute('aria-sort',sortD>0?'ascending':'descending');else th.removeAttribute('aria-sort');});
  $('#tbl tbody').innerHTML=rows.length?rows.map(r=>{const n=esc(r.name),o=open.has(r.name);
-  return `<tr class="m" data-n="${n}" aria-expanded="${o}"><td><span class="rk">${rank.get(r.name)}.</span> ${n}${r.isNew?'<span class="badge">New</span>':''}</td><td class="num">${fmt(r.power)}</td><td class="num ${cls(r.dp)}">${sg(r.dp)}</td><td class="num">${fmt(r.kills)}</td><td class="num ${cls(r.dk)}">${sg(r.dk)}</td></tr>`
-  +(o?`<tr class="x"><td colspan="5">${r.cats?`<div class="cg">${CATS.map((c,i)=>`<span>${c}: <b class="num">${fmt(r.cats[i])}</b> <span class="num ${cls(r.dc&&r.dc[i])}">${r.dc?sg(r.dc[i]):''}</span></span>`).join('')}</div>`:'No categories: this player came from a ranking screen.'}${showArena()&&(r.a1!=null||r.a3!=null)?`<div class="cg" style="margin-top:6px"><span>Arena 1v1: <b class="num">${fmt(r.a1)}</b></span><span>Arena 3v3: <b class="num">${fmt(r.a3)}</b>${r.f3?` (${r.f3.map((v,j)=>`F${j+1} ${fmt(v)}`).join(' + ')})`:''}</span></div>`:''}</td></tr>`:'');}).join('')
-  :'<tr><td colspan="5" class="empty">No player matches that name.</td></tr>';
+  return `<tr class="m" data-n="${n}" aria-expanded="${o}"><td><span class="rk">${rank.get(r.name)}.</span> ${n}${r.isNew?'<span class="badge">New</span>':''}</td><td class="num">${fmt(r.power)}</td><td class="num ${cls(r.dp)}">${sg(r.dp)}</td><td class="num">${fmt(r.kills)}</td><td class="num ${cls(r.dk)}">${sg(r.dk)}</td>${ar?`<td class="num">${fmt(r.a1)}</td><td class="num">${fmt(r.a3)}</td>`:''}</tr>`
+  +(o?`<tr class="x"><td colspan="${nc}">${r.cats?`<div class="cg">${CATS.map((c,i)=>`<span>${c}: <b class="num">${fmt(r.cats[i])}</b> <span class="num ${cls(r.dc&&r.dc[i])}">${r.dc?sg(r.dc[i]):''}</span></span>`).join('')}</div>`:'No categories: this player came from a ranking screen.'}${showArena()&&(r.a1!=null||r.a3!=null)?`<div class="cg" style="margin-top:6px"><span>Arena 1v1: <b class="num">${fmt(r.a1)}</b></span><span>Arena 3v3: <b class="num">${fmt(r.a3)}</b>${r.f3?` (${r.f3.map((v,j)=>`F${j+1} ${fmt(v)}`).join(' + ')})`:''}</span></div>`:''}</td></tr>`:'');}).join('')
+  :`<tr><td colspan="${nc}" class="empty">No player matches that name.</td></tr>`;
  $('#left').textContent=D.left.length?`Not on ${day(D.B.date)} (were on ${day(D.A.date)}): ${D.left.map(p=>p.name).join(', ')}`:'';
 }
 $('#tbl thead').onclick=e=>{const k=e.target.closest('th')?.dataset.k;if(!k)return;sortD=k===sortK?-sortD:(k==='name'?1:-1);sortK=k;playerTable(diff());};
