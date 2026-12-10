@@ -1,4 +1,4 @@
-/* import.js: Import tab. Name matching against the last snapshot, review screen, save. Players read from the Ranking screen (src:'rank') have no categories, so they need a name and power and/or kills.
+/* import.js: Import tab. Name matching against every player saved before this date (newest numbers), review screen, save. Players read from the Ranking screen (src:'rank') have no categories, so they need a name and power and/or kills.
    Players read from the Members screen (src:'members') bring arena1v1 (Arena Power mode; login-only, never in public.json)
    and/or a rounded total power (Personal Power mode; powerApprox, an exact number already saved for that date is kept). */
 let prevLeft=[];
@@ -27,6 +27,11 @@ function matchAgainst(players,prev,learned){
 /* ---------- import UI ---------- */
 let pending=[],known=[];
 // every player name saved so far (latest spelling), for the "Existing player" link on each row
+// everyone saved before this date, each with their newest numbers. A player missing from the last snapshot
+// (a partial upload, or a screen that was skipped) is still compared with their last known numbers, not called new.
+function roster(snaps,date){const m=new Map();let last=null;
+ snaps.filter(s=>s.date<date).forEach(s=>{last=s.date;s.players.forEach(q=>{if(q.name)m.set(norm(q.name),q);});});
+ return last?{date:last,players:[...m.values()]}:null;}
 function knownNames(snaps){const m=new Map();snaps.forEach(s=>s.players.forEach(q=>{if(q.name)m.set(norm(q.name),{name:q.name,power:q.power});}));return [...m.values()];}
 $('#go').onclick=async()=>{
  const fs=[...$('#vid').files];if(!fs.length){alert('Pick a video or screenshots first');return;}
@@ -35,7 +40,7 @@ $('#go').onclick=async()=>{
  try{
   await ensureOCR(); // the text reader loads only when needed (manage.js)
   const out=await processFiles(fs,(p,m)=>{$('#prog').value=p;$('#stat').textContent=m;});let players=out.players;
-  const snaps=await allSnaps();const prev=[...snaps].reverse().find(s=>s.date<date);
+  const snaps=await allSnaps();const prev=roster(snaps,date);
   pending=matchAgainst(players,prev,learnedNames(snaps));known=knownNames(snaps);
   $('#stat').textContent=`Done: ${pending.length} players read.`+(out.memRows?` ${out.memRows} Members-screen card(s) read.`:'')+(out.skipped?` ${out.skipped} screen(s) skipped`+(out.why&&out.why.length?` (${out.why.join('; ')}).`:` (not a Details screen, or the numbers didn’t add up). Pause longer on those players and record them again.`):'')+(prev?` Compared with ${prev.date}.`:' First snapshot, so nothing to compare yet.');
   pending.sort((a,b)=>(b.flags.length+(b.need?2:0))-(a.flags.length+(a.need?2:0)));renderReview();
@@ -49,16 +54,19 @@ const valid=p=>fromRank(p)?(Number.isFinite(p.power)||Number.isFinite(p.kills)||
 // arena power can be typed like the game shows it (218.1M) or in full
 const arenaIn=t=>{const v=typedPower(t);return Number.isFinite(v)?v:toNum(t);};
 const aligned=p=>Array.isArray(p.cats)&&p.cats.length===5&&p.cats.every(Number.isFinite)&&Number.isFinite(p.power)&&Number.isFinite(p.kills)&&catSum(p)===p.power;
+// "An existing player": every saved player, closest name first; players nobody on this upload matched come before the rest
 function candidates(p){
- const used=new Set(pending.filter(x=>x!==p&&x.res&&x.res.from).map(x=>x.res.from));
- return prevLeft.filter(q=>!used.has(q.name)).sort((a,b)=>sim(p.name,b.name)-sim(p.name,a.name)||(Math.abs(a.power-p.power)-Math.abs(b.power-p.power)||0));}
+ const used=new Set(pending.filter(x=>x!==p&&x.res&&x.res.from).map(x=>norm(x.res.from))),left=new Set(prevLeft.map(q=>norm(q.name)));
+ const all=new Map();prevLeft.concat(known).forEach(q=>{const k=norm(q.name);if(q.name&&!used.has(k)&&!all.has(k))all.set(k,q);});
+ const pw=q=>Number.isFinite(q.power)&&Number.isFinite(p.power)?Math.abs(q.power-p.power):Infinity;
+ return [...all.values()].sort((a,b)=>left.has(norm(b.name))-left.has(norm(a.name))||sim(p.name,b.name)-sim(p.name,a.name)||pw(a)-pw(b)||String(a.name).localeCompare(String(b.name)));}
 function askHTML(p,i){
  if(!p.need)return '';
  if(p.res){const t=p.res==='new'?'New player':`Existing player “${esc(p.res.from)}” (${p.res.mode==='changed'?'changed their name':'name was misread'})`;
   return `<div class="ask"><span class="pos">✓ ${t}</span> <button class="g" data-undo="${i}">Change</button></div>`;}
- let h=`<div class="ask"><b>“${esc(p.name||'?')}” is not in the last snapshot. Is this…</b><div class="row"><button class="g" data-new="${i}">A new player</button><button class="g" data-ex="${i}">An existing player</button></div>`;
+ let h=`<div class="ask"><b>“${esc(p.name||'?')}” is not a saved player yet. Is this…</b><div class="row"><button class="g" data-new="${i}">A new player</button><button class="g" data-ex="${i}">An existing player</button></div>`;
  if(p.ex){const c=candidates(p);
-  h+=c.length?`<select data-pick="${i}"><option value="">Which player?</option>${c.map(q=>`<option value="${esc(q.name)}"${p.pick===q.name?' selected':''}>${esc(q.name)} · ${fmt(q.power)} power</option>`).join('')}</select>`:'<div class="mu">Everyone from last time is already matched.</div>';
+  h+=c.length?`<select data-pick="${i}"><option value="">Which player?</option>${c.map(q=>`<option value="${esc(q.name)}"${p.pick===q.name?' selected':''}>${esc(q.name)}${Number.isFinite(q.power)?' · '+fmt(q.power)+' power':''}</option>`).join('')}</select>`:'<div class="mu">No players saved yet, so there is nobody to pick.</div>';
   if(p.pick)h+=`<div class="row"><button class="g" data-mode="changed" data-i="${i}">They changed their name</button><button class="g" data-mode="misread" data-i="${i}">I misread, use old name</button></div>`;}
  return h+'</div>';}
 // "Existing player" on every row: link the read name to a player already saved; on save the stats go to that player and the name is learned for next time
@@ -120,7 +128,7 @@ $('#plist').addEventListener('click',e=>{const bt=e.target.closest('button');if(
 $('#save').onclick=async()=>{
  if(!needWho())return;
  const date=$('#date').value;
- if(pending.some(p=>p.need&&!p.res)){alert('For each name marked “not in the last snapshot”, choose new player or existing player.');return;}
+ if(pending.some(p=>p.need&&!p.res)){alert('For each name marked “not a saved player yet”, choose new player or existing player.');return;}
  const npt=pending.filter(p=>memOpen(p).length).length;
  if(npt){alert(`${npt} player(s) from the Members screen need a power type. Pick Personal power or Arena 1v1 power for each (or use “Set all of them”).`);return;}
  const bad=pending.filter(p=>!p.name||!valid(p));
