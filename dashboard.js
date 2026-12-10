@@ -48,10 +48,19 @@ function prevFull(list,b,k){
 }
 const defPick=()=>{const w=latestPair();if(w){ia=w.a;ib=w.b;}else{ib=snaps.length-1;ia=prevFull(snaps,ib);}};
 // change of a measure among players who are on both dates, so a partial capture does not look like growth
+// Names match without case, spaces or symbols ("-WolfEyes-" = "WolfEyes"), and through the saved name links
+let AL={};
+const key=n=>{try{return norm(typeof resolveName==='function'?resolveName(AL,n):n);}catch(e){return String(n).toLowerCase();}};
 function matched(A,B,k){
- const m=new Map(A.players.map(p=>[String(p.name).toLowerCase(),num(p[k])]));let a=0,b=0,n=0;
- for(const p of B.players){const x=m.get(String(p.name).toLowerCase()),y=num(p[k]);if(x!=null&&y!=null){a+=x;b+=y;n++;}}
- return n&&a?{pct:pct(b,a),n}:null;
+ const m=new Map(A.players.map(p=>[key(p.name),num(p[k])]));let a=0,b=0,n=0;
+ for(const p of B.players){const x=m.get(key(p.name)),y=num(p[k]);if(x!=null&&y!=null){a+=x;b+=y;n++;}}
+ return n&&a?{pct:pct(b,a),d:b-a,n}:null;
+}
+// newest date up to i that has a measure for a fair share of players (Members screens have no kills, Kills rankings no power)
+function lastWith(i,k){
+ const top=Math.max(0,...snaps.map(s=>s.players.filter(p=>num(p[k])!=null).length));
+ for(let j=i;j>=0;j--){const n=snaps[j].players.filter(p=>num(p[k])!=null).length;if(n&&n*2>=top)return j;}
+ return -1;
 }
 // visitors' one line: newest two well-captured snapshots for power, else kills
 function latestPair(){
@@ -67,20 +76,20 @@ let snaps=sample(),ia=snaps.length-2,ib=snaps.length-1,mv='power',sortK='power',
 function load(list){
  const a=(Array.isArray(list)?list:list&&list.snaps||[]).filter(x=>x&&x.date&&Array.isArray(x.players)&&x.players.length).sort((x,y)=>x.date<y.date?-1:1);
  if(!a.length)return false;
- snaps=a;defPick();open.clear();fillPick();render();return true;
+ snaps=a;try{AL=typeof learnedNames==='function'?learnedNames(a):{};}catch(e){AL={};}defPick();open.clear();fillPick();render();return true;
 }
 function fillPick(){
  const o=snaps.map((s,i)=>`<option value="${i}">${esc(dayL(s.date))} · ${s.players.length} players</option>`).join('');
  $('#da').innerHTML=o;$('#db').innerHTML=o;$('#da').value=ia;$('#db').value=ib;
 }
 function diff(){
- const A=snaps[ia],B=snaps[ib],m=new Map(A.players.map(p=>[String(p.name).toLowerCase(),p]));
- const rows=B.players.map(p=>{const q=m.get(String(p.name).toLowerCase());
+ const A=snaps[ia],B=snaps[ib],m=new Map(A.players.map(p=>[key(p.name),p]));
+ const rows=B.players.map(p=>{const q=m.get(key(p.name));
   return {name:p.name,power:num(p.power),kills:num(p.kills),cats:p.cats||null,dp:q&&num(p.power)!=null&&num(q.power)!=null?p.power-q.power:null,dk:q&&num(p.kills)!=null&&num(q.kills)!=null?p.kills-q.kills:null,
    dc:q&&p.cats&&q.cats?p.cats.map((c,i)=>c-q.cats[i]):null,isNew:!q,
    a1:num(p.arena1v1),a3:num(p.arena3v3),f3:Array.isArray(p.arena3v3f)?p.arena3v3f:null,da1:q&&num(p.arena1v1)!=null&&num(q.arena1v1)!=null?p.arena1v1-q.arena1v1:null,da3:q&&num(p.arena3v3)!=null&&num(q.arena3v3)!=null?p.arena3v3-q.arena3v3:null};});
- const inB=new Set(B.players.map(p=>String(p.name).toLowerCase()));
- return {A,B,rows,left:A.players.filter(p=>!inB.has(String(p.name).toLowerCase()))};
+ const inB=new Set(B.players.map(p=>key(p.name)));
+ return {A,B,rows,left:A.players.filter(p=>!inB.has(key(p.name)))};
 }
 
 // 1 · Dashboard
@@ -96,10 +105,19 @@ function overview(D){
  }else $('#headline').textContent=same||ch==null?`Alliance ${M} ${fmt(mB)} on ${day(D.B.date)}`
   :Math.abs(ch)<.05?`Alliance ${M} unchanged from ${day(D.A.date)} to ${day(D.B.date)}`:`Alliance ${M} ${ch>=0?'up':'down'} ${pf(ch).replace(/^[+−]/,'')} from ${day(D.A.date)} to ${day(D.B.date)}`;
  const up=D.rows.filter(r=>r[dk]>0).length,both=D.rows.filter(r=>r[dk]!=null).length;
- $('#subline').textContent=!canPick()?'':same?'Pick two different dates to compare.':`${up} of ${both} players who appear on both dates gained ${M}. ${D.rows.filter(r=>r.isNew).length} new, ${D.left.length} gone.`;
- const dif=(b,a)=>b!=null&&a!=null?b-a:null,pc=(b,a)=>b!=null&&a?pct(b,a):null;
- const k=[['Total power',pB,dif(pB,pA),pc(pB,pA)],['Total kills',kB,dif(kB,kA),pc(kB,kA)],['Players',nB,nB-nA,null],['Average power',aB,dif(aB,aA),pc(aB,aA)]];
- $('#kpis').innerHTML=k.map(([l,v,d,p])=>`<div class="kpi"><span>${l}</span><b class="num">${fmt(v)}</b><span class="num ${cls(d)}">${same||d==null?'':(l==='Players'?(d>0?'+':d<0?'−':'±')+Math.abs(d):sg(d))+(p==null?'':` <i>${pf(p)}</i>`)}</span></div>`).join('');
+ const NW=`${D.rows.filter(r=>r.isNew).length} new, ${D.left.length} gone.`,OT=M==='power'?'kills':'power';
+ $('#subline').textContent=!canPick()?'':same?'Pick two different dates to compare.'
+  :both?`${up} of ${both} players who appear on both dates gained ${M}. ${NW}`
+  :`${day(D.A.date)} has no ${M} figures${has(D.A.players,OT)?` (only ${OT})`:''}, so ${M} can't be compared with ${day(D.B.date)}. ${NW}`;
+ // Totals: a date without kills (Members screen) or power (Kills ranking) uses the newest earlier date that has them.
+ // The change counts only players on both dates, so new or missing players don't skew it.
+ const card=(l,k)=>{
+  const lo=Math.min(ia,ib),hi=Math.max(ia,ib),b=lastWith(hi,k);if(b<0)return [l,null,null,null,''];
+  const a=lastWith(lo,k),v=tot(snaps[b],k),c=!same&&a>=0&&a<b?matched(snaps[a],snaps[b],k):null;
+  return [l,v,c?c.d:null,c?c.pct:null,b===hi?'':canPick()?`on ${day(snaps[b].date)}`:'from an earlier capture'];
+ };
+ const k=[card('Total power','power'),card('Total kills','kills'),['Players',nB,nB-nA,null,''],['Average power',aB,same||aB==null||aA==null?null:aB-aA,same||aB==null||!aA?null:pct(aB,aA),'']];
+ $('#kpis').innerHTML=k.map(([l,v,d,p,note])=>`<div class="kpi"><span>${l}</span><b class="num">${fmt(v)}</b><span class="num ${cls(d)}">${same||d==null?'':(l==='Players'?(d>0?'+':d<0?'−':'±')+Math.abs(d):sg(d))+(p==null?'':` <i>${pf(p)}</i>`)}</span>${note?`<small class="note">${esc(note)}</small>`:''}</div>`).join('');
  const kp=$('#kpis');if(!canPick()){if(tf.nextElementSibling!==kp)kp.before(tf);}else if(kp.nextElementSibling!==tf)kp.after(tf); // visitors: chart right under the line
  drawTrend();
 }
@@ -116,7 +134,7 @@ function drawTrend(){
  const cnt=snaps.map(s=>s.players.filter(p=>num(p[K])!=null).length),top=Math.max(...cnt);
  const v=snaps.map((s,i)=>cnt[i]*2>=top?tot(s,K):null),idx=v.map((n,i)=>n==null?-1:i).filter(i=>i>=0);
  if(!idx.length){tsv.innerHTML='';return;}
- const vals=idx.map(i=>v[i]),mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn||mx*.05||1)*.15,lo=mn-pad,hi=mx+pad;
+ const vals=idx.map(i=>v[i]),mn=Math.min(...vals),mx=Math.max(...vals),sp=Math.max(mx-mn,Math.abs(mx)*.2)||1,mid=(mx+mn)/2,lo=mid-sp*.6,hi=mid+sp*.6;
  const x=i=>L+(snaps.length<2?(W-L-R)/2:(W-L-R)*i/(snaps.length-1)),y=n=>T+(H-T-B)*(1-(n-lo)/(hi-lo||1));
  const line=idx.map((i,n)=>(n?'L':'M')+x(i).toFixed(1)+' '+y(v[i]).toFixed(1)).join(' '),last=idx[idx.length-1];
  const a=Math.min(ia,ib),b=Math.max(ia,ib);
