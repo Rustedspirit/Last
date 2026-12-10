@@ -142,7 +142,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 .apm b{font:400 clamp(30px,5vw,44px)/1 "Black Ops One",sans-serif;color:var(--c);font-style:italic}
 .apm span{font-size:15px;color:#9fb3c8}
 .apm strong{color:#eaf4ff}
-.apcards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(100px,1fr);gap:8px;padding-bottom:6px;scroll-snap-type:x mandatory}
+.apcards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(118px,1fr);gap:8px;padding-bottom:6px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.apm .aph{margin-left:auto;font-size:13px;color:#7f93aa}
 .apc{scroll-snap-align:start;display:grid;gap:2px;padding:12px 12px 10px;background:#13233a;border:1px solid #23395a;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
 .apc .r{font:400 15px "Black Ops One",sans-serif;color:var(--c)}
 .apc .n{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
