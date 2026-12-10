@@ -163,7 +163,9 @@ $('#save').onclick=async()=>{
  const learn=pending.filter(p=>p.read&&norm(p.read)!==norm(p.name)).map(p=>[p.read,p.name]);
  await putSnap(addAliases({date,players:mergeInto(old?old.players:[],fresh).map(({powerApprox,...p})=>p),log:old?old.log:[],...(old&&old.aliases?{aliases:old.aliases}:{})},learn),false,old?`Added or updated ${fresh.length} players`:`Imported ${fresh.length} players`);
  resetSel=true;window.dispatchEvent(new Event("datachanged"));
- $('#review').hidden=true;$('#stat').textContent=`Saved ${pending.length} players for ${date}. Tip: export a backup in Manage > Data.`;pending=[];
+ $('#review').hidden=true;const miss=await missingAfterSave(date);
+ $('#stat').innerHTML=`Saved ${pending.length} players for ${esc(date)}.${miss?esc(miss)+' <button class="g" id="seemiss">See who</button>':''} Tip: export a backup in Manage > Data.`;pending=[];
+ ckDate=date;await renderMissing();const sm=$('#seemiss');if(sm)sm.onclick=()=>$('#ckmissbox').scrollIntoView({behavior:'smooth',block:'start'});
 };
 
 // adds newly read players to an existing snapshot of the same date

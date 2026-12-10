@@ -296,3 +296,20 @@ body.viewer #hqtabs [data-t=import],body.viewer #hq .pane[data-t=import],body.vi
 #hq .pc .pcg .plb{text-transform:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #hq .pc .pcg .pv{font-size:14px}
 #hq .pc .pa{border-top:1px solid var(--bd);margin-top:10px;padding-top:8px}
+/* Manage > Checks (checks.js) */
+#hq .cklist{max-height:420px;overflow-y:auto;margin-top:8px;border-top:1px solid var(--bd)}
+#hq .ckr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:8px 2px;border-bottom:1px solid var(--bd);min-width:0}
+#hq .ckr b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:60%}
+#hq .ckr .tag{margin-left:0}
+#hq .ckr .ckv{margin-left:auto;font-size:13px;color:var(--tx);font-variant-numeric:tabular-nums;white-space:nowrap}
+#hq .ckr .cks{flex-basis:100%;font-size:12px;color:var(--mu)}
+#hq .ckd{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;border-top:1px solid var(--bd)}
+#hq .ckd .ckk{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:6px 8px;min-width:0}
+#hq .ckd .ckk b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#hq .ckd .ckk span{font-size:11px;color:var(--mu);font-variant-numeric:tabular-nums;white-space:normal;line-height:1.35}
+#hq .ckd .ckk.sug{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+#hq .ckd .ckno{grid-column:1/-1;min-height:34px;font-size:13px;color:var(--mu)}
+#hq .pviews{display:flex;gap:0;margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--card)}
+#hq .pviews button{flex:1;border:0;border-radius:0;background:transparent;color:var(--mu);font-size:14px;font-weight:600;padding:8px 4px;white-space:nowrap}
+#hq .pviews button+button{border-left:1px solid var(--bd)}
+#hq .pviews button[aria-pressed=true]{background:var(--acs);color:var(--wn)}

@@ -186,9 +186,13 @@
      <div class="row"><button class="p" id="save">Save snapshot</button></div></div>
     <div id="plist"></div>
    </div>
+   <div id="ckmissbox"></div>
   </div>
 
   <div class="pane" data-t="players" hidden>
+   <div class="pviews" id="pviews" role="group" aria-label="Players view"><button data-v="all" aria-pressed="true">All players</button><button data-v="inactive" aria-pressed="false">Inactive <span id="pvin"></span></button><button data-v="dups" aria-pressed="false">Duplicates <span id="pvdu"></span></button></div>
+   <div id="pvcheck" hidden></div>
+   <div id="pvall">
    <div class="card">
     <div class="toolbar"><input id="psearch" type="search" placeholder="Search players" autocapitalize="off" autocorrect="off"><span class="mu" id="pcount"></span></div>
     <div id="psort"></div>
@@ -198,6 +202,7 @@
    <div class="card"><h3>Saved name links</h3>
     <div class="mu small">Names the reader got wrong, and the player each one is linked to. They are applied automatically on every upload. Made when you fix a name, pick “Existing player” on the Upload review, or rename a player.</div>
     <div id="alist"></div></div>
+   </div>
   </div>
 
   <div class="pane" data-t="data" hidden>
@@ -231,6 +236,7 @@
      <div class="row"><button class="g" id="lkmake">Make link</button><button class="g" id="lkcopy" hidden>Copy link</button></div>
      <textarea id="lkout" readonly rows="3" hidden></textarea>
     </details></div>
+   <div id="ckexpbox"></div>
    <div class="card"><h3>Backup</h3>
     <p class="mu">Browser storage can be cleared by the phone. Export after each import and keep the file somewhere safe.</p>
     <div class="row"><button class="g" id="exp">Export backup (JSON)</button>
@@ -243,7 +249,7 @@
 <script>
 // Loads the app files in order. Date.now() fetches the newest copy every time.
 // The text reader (tesseract.js) is loaded only when a logged-in player opens Manage > Upload.
-(function(){var v=Date.now();['core','sync','ocr','rank','members','import','players','data','manage','dashboard'].forEach(function(n){
+(function(){var v=Date.now();['core','sync','ocr','rank','members','import','players','checks','data','manage','dashboard'].forEach(function(n){
  var s=document.createElement('script');s.src=n+'.js?v='+v;s.async=false;
  s.onerror=function(){document.body.insertAdjacentHTML('afterbegin','<p style="background:#b91c1c;color:#fff;margin:0;padding:12px 16px">Could not load '+n+'.js. Check that it was uploaded next to index.html.</p>');};
  document.body.appendChild(s);});})();
