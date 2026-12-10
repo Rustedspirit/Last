@@ -91,17 +91,16 @@ function diff(){
  const inB=new Set(B.players.map(p=>key(p.name))),pair={};
  // A date without kills (Members screen) or without power (Kills ranking): take that stat's change from the
  // newest dates that have it, e.g. kills from Nov 30 to Dec 7 when Dec 10 only has power.
+ const lo=Math.min(ia,ib),hi=Math.max(ia,ib);
  for(const [k,d] of [['power','dp'],['kills','dk']]){
-  if(ia===ib||rows.some(r=>r[d]!=null))continue;
-  const lo=Math.min(ia,ib),hi=Math.max(ia,ib),b=lastWith(hi,k);let a=lastWith(lo,k);if(b>=0&&a>=b)a=b>0?lastWith(b-1,k):-1;if(a<0||b<=a)continue;
-  const ma=new Map(snaps[a].players.map(p=>[key(p.name),num(p[k])])),mb=new Map(snaps[b].players.map(p=>[key(p.name),num(p[k])]));
-  rows.forEach(r=>{const x=ma.get(key(r.name)),y=mb.get(key(r.name));if(r[k]==null&&y!=null)r[k]=y;if(x!=null&&y!=null)r[d]=y-x;});
-  if(rows.some(r=>r[d]!=null))pair[k]={a,b};
- }
- // Players table: a player with no power or kills on this date shows their newest earlier figure
- for(const k of ['power','kills']){const need=rows.filter(r=>r[k]==null);if(!need.length)continue;
-  const want=new Map(need.map(r=>[key(r.name),r]));
-  for(let j=Math.max(ia,ib);j>=0&&want.size;j--)for(const p of snaps[j].players){const r=want.get(key(p.name)),v=num(p[k]);if(r&&v!=null){r[k]=v;want.delete(key(p.name));}}
+  // headline only: the alliance's newest two dates that have this stat
+  if(ia!==ib&&!rows.some(r=>r[d]!=null)){const b=lastWith(hi,k);let a=lastWith(lo,k);if(b>=0&&a>=b)a=b>0?lastWith(b-1,k):-1;if(a>=0&&b>a)pair[k]={a,b};}
+  // Each player's own data: their newest figure up to the To date, and the change from their own
+  // figure at the From date (or, if their newest is already that old, from their capture before it).
+  const hist=new Map();
+  for(let j=0;j<=hi;j++)for(const p of snaps[j].players){const v=num(p[k]);if(v==null)continue;const n=key(p.name);if(!hist.has(n))hist.set(n,[]);hist.get(n).push([j,v]);}
+  rows.forEach(r=>{const h=hist.get(key(r.name));if(!h)return;const [jb,vb]=h[h.length-1];r[k]=vb;if(jb!==hi)r[k[0]+'At']=snaps[jb].date;
+   if(ia===ib)return;const lim=jb>lo?lo:jb-1;let pa=null;for(const e of h)if(e[0]<=lim)pa=e;r[d]=pa?vb-pa[1]:null;});
  }
  return {A,B,rows,pair,left:A.players.filter(p=>!inB.has(key(p.name)))};
 }
@@ -112,7 +111,8 @@ function overview(D,force){
  const M=force||(has(D.B.players,'power')&&(ia===ib||has(D.A.players,'power')||!has(D.B.players,'kills'))?'power':'kills'),dk=M==='power'?'dp':'dk',same=ia===ib;
  const pA=tot(D.A,'power'),pB=tot(D.B,'power'),kA=tot(D.A,'kills'),kB=tot(D.B,'kills');
  const nA=D.A.players.length,nB=D.B.players.length,aA=avg(D.A,'power'),aB=avg(D.B,'power');
- if(!force&&!same&&!D.rows.some(r=>r[dk])){const o=M==='power'?'kills':'power';if(D.rows.some(r=>r[o==='power'?'dp':'dk']))return overview(D,o);} // nothing changed in this stat: lead with the other one
+ const cmp=k=>{const P=D.pair[k];return matched(P?snaps[P.a]:D.A,P?snaps[P.b]:D.B,k);};
+ if(!force&&!same){const c=cmp(M),o=M==='power'?'kills':'power';if(!(c&&c.d)){const co=cmp(o);if(co&&co.d)return overview(D,o);}} // nothing changed in this stat: lead with the other one // nothing changed in this stat: lead with the other one
  const P=D.pair[M],DA=P?snaps[P.a]:D.A,DB=P?snaps[P.b]:D.B;
  const mB=M==='power'?pB:kB,mc=same?null:matched(DA,DB,M),ch=mc&&mc.pct;
  if(!canPick()){ // visitors: just the change
@@ -279,7 +279,7 @@ function playerTable(D){
  $('#playershead').textContent=`Players on ${day(D.B.date)}: ${D.rows.length}`;
  document.querySelectorAll('#tbl th').forEach(th=>{if(th.dataset.k===SK)th.setAttribute('aria-sort',sortD>0?'ascending':'descending');else th.removeAttribute('aria-sort');});
  $('#tbl tbody').innerHTML=rows.length?rows.map(r=>{const n=esc(r.name),o=open.has(r.name);
-  return `<tr class="m" data-n="${n}" aria-expanded="${o}"><td><span class="rk">${rank.get(r.name)}.</span> ${n}${r.isNew?'<span class="badge">New</span>':''}</td><td class="num">${fmt(r.power)}</td><td class="num ${cls(r.dp)}">${sg(r.dp)}</td><td class="num">${fmt(r.kills)}</td><td class="num ${cls(r.dk)}">${sg(r.dk)}</td>${ar?`<td class="num">${fmt(r.a1)}</td><td class="num">${fmt(r.a3)}</td>`:''}</tr>`
+  return `<tr class="m" data-n="${n}" aria-expanded="${o}"><td><span class="rk">${rank.get(r.name)}.</span> ${n}${r.isNew?'<span class="badge">New</span>':''}</td><td class="num">${fmt(r.power)}${r.pAt&&canPick()?`<small class="at">${esc(day(r.pAt))}</small>`:''}</td><td class="num ${cls(r.dp)}">${sg(r.dp)}</td><td class="num">${fmt(r.kills)}${r.kAt&&canPick()?`<small class="at">${esc(day(r.kAt))}</small>`:''}</td><td class="num ${cls(r.dk)}">${sg(r.dk)}</td>${ar?`<td class="num">${fmt(r.a1)}</td><td class="num">${fmt(r.a3)}</td>`:''}</tr>`
   +(o?`<tr class="x"><td colspan="${nc}">${r.cats?`<div class="cg">${CATS.map((c,i)=>`<span>${c}: <b class="num">${fmt(r.cats[i])}</b> <span class="num ${cls(r.dc&&r.dc[i])}">${r.dc?sg(r.dc[i]):''}</span></span>`).join('')}</div>`:'No categories: this player came from a ranking screen.'}${showArena()&&(r.a1!=null||r.a3!=null)?`<div class="cg" style="margin-top:6px"><span>Arena 1v1: <b class="num">${fmt(r.a1)}</b></span><span>Arena 3v3: <b class="num">${fmt(r.a3)}</b>${r.f3?` (${r.f3.map((v,j)=>`F${j+1} ${fmt(v)}`).join(' + ')})`:''}</span></div>`:''}</td></tr>`:'');}).join('')
   :`<tr><td colspan="${nc}" class="empty">No player matches that name.</td></tr>`;
  $('#left').textContent=D.left.length?`Not on ${day(D.B.date)} (were on ${day(D.A.date)}): ${D.left.map(p=>p.name).join(', ')}`:'';
