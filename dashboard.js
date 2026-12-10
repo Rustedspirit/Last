@@ -98,6 +98,11 @@ function diff(){
   rows.forEach(r=>{const x=ma.get(key(r.name)),y=mb.get(key(r.name));if(r[k]==null&&y!=null)r[k]=y;if(x!=null&&y!=null)r[d]=y-x;});
   if(rows.some(r=>r[d]!=null))pair[k]={a,b};
  }
+ // Players table: a player with no power or kills on this date shows their newest earlier figure
+ for(const k of ['power','kills']){const need=rows.filter(r=>r[k]==null);if(!need.length)continue;
+  const want=new Map(need.map(r=>[key(r.name),r]));
+  for(let j=Math.max(ia,ib);j>=0&&want.size;j--)for(const p of snaps[j].players){const r=want.get(key(p.name)),v=num(p[k]);if(r&&v!=null){r[k]=v;want.delete(key(p.name));}}
+ }
  return {A,B,rows,pair,left:A.players.filter(p=>!inB.has(key(p.name)))};
 }
 
