@@ -1,5 +1,6 @@
 /* manage.js: the Manage section at the bottom of the dashboard (logged-in players only).
-   Three panes: Upload (import.js), Players (players.js) and Data (data.js).
+   Three panes: Upload (import.js), Players (players.js) and Data (data.js). Officer checks (checks.js) sit inside them:
+   Who's missing under Upload, Inactive and Duplicates as views of Players, CSV export in Data.
    Also connects a device from a setup link (#setup=...) before the dashboard starts. Loaded just before dashboard.js. */
 
 // opened from a setup link: connect, then remove the code from the address bar
@@ -23,8 +24,8 @@ function hqPane(t){
  hqCur=t;
  document.querySelectorAll('#hqtabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));
  document.querySelectorAll('#hq .pane').forEach(p=>p.hidden=p.dataset.t!==t);
- if(t==='import'&&canEdit())ensureOCR().catch(()=>{});
- if(t==='players')renderPlayers();if(t==='data')renderData();}
+ if(t==='import'&&canEdit()){ensureOCR().catch(()=>{});renderMissing();}
+ if(t==='players')renderPlayers();if(t==='data'){renderData();renderExport();}}
 document.querySelectorAll('#hqtabs button').forEach(b=>b.onclick=()=>hqPane(b.dataset.t));
 
 // shows Manage, the header Upload button and the sync pill only on a logged-in device

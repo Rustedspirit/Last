@@ -27,7 +27,7 @@ async function renderPlayers(){
    cats:C?C.cats:null,cd:C?C.date:null};});
  pRows.newest=last.date;
  $('#pcount').textContent=`${pRows.length} players · ${pRows.filter(p=>p.inLast).length} on ${pDay(last.date)}`;
- drawPlayers();drawLinks();}
+ drawPlayers();drawLinks();renderPlayerChecks();}
 
 /* ---------- saved name links (snapshot.aliases, see core.js) ---------- */
 function drawLinks(){
@@ -174,7 +174,15 @@ async function saveMerge(){
  const from=nameOf(key)||key,toName=nameOf(to)||to,when=date==='all'?'on all dates':`on ${pDay(date)}`;
  if(!confirm(`Merge “${from}” into “${toName}” ${when}?`))return;
  if(!needWho())return;
+ const touched=await mergePlayer(key,to,date);
+ if(!touched){msg('Nothing to merge on that date.');return;}
+ openP.delete(key);openP.add(to);mergeP=null;mergeMsg='';if(editP&&editP.key===key)editP=null;
+ resetSel=true;await renderPlayers();window.dispatchEvent(new Event('datachanged'));}
+// moves player `key` into player `to` (norm keys) on all dates or one date and saves. Returns how many dates changed (0 = nothing).
+// Used by "Same as another player" here and by Manage > Checks > Possible duplicates.
+async function mergePlayer(key,to,date='all'){
  const S=await allSnaps(),touched=new Set(),num=['power','kills','arena1v1'];
+ const name=k=>(S.flatMap(s=>s.players).find(p=>norm(p.name)===k)||{}).name||k,from=name(key),toName=name(to);
  for(const s of S){if(date!=='all'&&s.date!==date)continue;
   const src=s.players.find(p=>norm(p.name)===key);if(!src)continue;
   const tgt=s.players.find(p=>norm(p.name)===to);
@@ -185,8 +193,7 @@ async function saveMerge(){
    if(!tgt.img&&src.img)tgt.img=src.img;
    s.players=s.players.filter(p=>p!==src);}
   touched.add(s);}
- if(!touched.size){msg('Nothing to merge on that date.');return;}
+ if(!touched.size)return 0;
  if(date==='all'){const L=S[S.length-1];addAliases(L,[[from,toName]]);touched.add(L);}
  for(const s of touched)await putSnap(s,false,`Merged ${from} into ${toName}`);
- openP.delete(key);openP.add(to);mergeP=null;mergeMsg='';if(editP&&editP.key===key)editP=null;
- resetSel=true;await renderPlayers();window.dispatchEvent(new Event('datachanged'));}
+ return touched.size;}

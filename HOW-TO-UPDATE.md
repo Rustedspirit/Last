@@ -21,6 +21,7 @@ All files sit **next to each other in the top level** of the public repo (no fol
 | `ocr.js` / `rank.js` / `members.js` | Reading Details / Ranking / Members screens |
 | `import.js` | Manage > Upload |
 | `players.js` | Manage > Players and charts |
+| `checks.js` | Who's missing (Upload), Inactive and Duplicates views (Players), CSV export (Data) |
 | `data.js` | Manage > Data |
 | `dashboard.html` | Only forwards old links to the main page |
 
