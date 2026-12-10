@@ -269,18 +269,22 @@ body.viewer #hqtabs [data-t=import],body.viewer #hq .pane[data-t=import],body.vi
 @media(max-width:600px){#hq th,#hq td{padding:8px 6px}#hq .card{padding:12px}#hq .pl img{width:84px}}
 .kpi .note{display:block;font-size:12px;color:#7d8794;margin-top:2px}
 #tbl td small.at{display:block;font-size:11px;color:#7d8794;font-weight:400}
-/* Manage > Players: one card per player */
-#pl2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-bottom:12px}
-#hq .pc{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;min-width:0}
-#hq .pc.open{border-color:var(--ac)}
-#hq .pc .ph{display:flex;align-items:center;gap:8px;min-width:0}
-#hq .pc .pr{color:var(--mu);font-size:12px;font-variant-numeric:tabular-nums;min-width:1.6em}
-#hq .pc .pn{font-size:16px;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
+/* Manage > Players: one row per player, tap to open their stats */
+#pl2{background:var(--card);border:1px solid var(--bd);border-radius:10px;margin-bottom:12px;overflow:hidden}
+#hq .pc{border-bottom:1px solid var(--bd);min-width:0}
+#hq .pc:last-child{border-bottom:0}
+#hq .pc.open{background:var(--soft);box-shadow:inset 3px 0 0 var(--ac)}
+#hq .pc .ph{display:flex;align-items:center;gap:8px;min-width:0;padding:11px 12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#hq .pc .pr{color:var(--mu);font-size:12px;font-variant-numeric:tabular-nums;min-width:1.8em}
+#hq .pc .pn{font-size:15px;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
 #hq .pc .ph .tag{white-space:nowrap;margin-left:0}
-#hq .pc .pt{margin-left:auto;min-height:32px;padding:0 10px;font-size:13px;flex:none}
-#hq .pc .pg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
-#hq .pc .ps{background:var(--soft);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;min-width:0}
-#hq .pc .pl{font-size:11px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#hq .pc .pq{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--tx);font-size:14px;flex:none}
+#hq .pc .pq .pql{font-size:11px;color:var(--mu);font-weight:600;margin-right:2px}
+#hq .pc .pchev{color:var(--mu);font-size:12px;flex:none;width:1em;text-align:center}
+#hq .pc .pb{padding:0 12px 12px}
+#hq .pc .pg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#hq .pc .ps{background:var(--card);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;min-width:0}
+#hq .pc .plb{font-size:11px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 #hq .pc .pv{font-size:17px;color:var(--tx);font-variant-numeric:tabular-nums}
 #hq .pc .pv.none{color:var(--mu);font-weight:400}
 #hq .pc .pd{font-size:11px;color:var(--wn);font-weight:600;text-transform:none;letter-spacing:0}
@@ -289,6 +293,6 @@ body.viewer #hqtabs [data-t=import],body.viewer #hq .pane[data-t=import],body.vi
 #hq .pc .pch{font-size:11px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
 #hq .pc .pcg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px}
 #hq .pc .pcg>div{display:flex;flex-direction:column;min-width:0}
-#hq .pc .pcg .pl{text-transform:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hq .pc .pcg .plb{text-transform:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #hq .pc .pcg .pv{font-size:14px}
 #hq .pc .pa{border-top:1px solid var(--bd);margin-top:10px;padding-top:8px}
