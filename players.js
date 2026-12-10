@@ -14,7 +14,7 @@ const pDay=d=>{const x=new Date(d+'T00:00');return isNaN(x)?d:x.toLocaleDateStri
 async function renderPlayers(){
  SN=await allSnaps();
  $('#psort').innerHTML=sortBarHTML(pSt,P_OPTS);
- if(!SN.length){$('#alist').innerHTML='';$('#pl2').innerHTML='<div class="card mu center" style="padding:14px">No data yet. Upload screenshots first.</div>';$('#pcount').textContent='';return;}
+ if(!SN.length){$('#alist').innerHTML='';$('#pl2').innerHTML='<div class="mu center" style="padding:14px">No data yet. Upload screenshots first.</div>';$('#pcount').textContent='';return;}
  const last=SN[SN.length-1],hist=new Map();
  SN.forEach(s=>s.players.forEach(p=>{const k=norm(p.name);(hist.get(k)||hist.set(k,[]).get(k)).push({...p,date:s.date});}));
  // newest saved figure of each kind, with the date it comes from
@@ -50,29 +50,33 @@ $('#alist').addEventListener('click',async e=>{const b=e.target.closest('button'
 // one stat tile: label, value, and the date it comes from when that is older than the newest saved date
 function pStat(lab,v,d,extra=''){
  const old=d&&d!==pRows.newest;
- return `<div class="ps"><span class="pl">${lab}</span><b class="pv${Number.isFinite(v)?'':' none'}">${short(v)}</b>${old?`<span class="pd">${pDay(d)}</span>`:''}${extra}</div>`;}
+ return `<div class="ps"><span class="plb">${lab}</span><b class="pv${Number.isFinite(v)?'':' none'}">${short(v)}</b>${old?`<span class="pd">${pDay(d)}</span>`:''}${extra}</div>`;}
+// one compact row per player; tapping it opens their stats and options underneath
 function playerCard(p,i){
  const open=openP.has(p.key),ed=editP&&editP.key===p.key,mg=mergeP&&mergeP.key===p.key;
+ const sv=pSt.k==='a1'?['1v1',p.a1]:pSt.k==='a3'?['3v3',p.a3]:pSt.k==='kills'?['Kills',p.kills]:['Power',p.power];
  return `<div class="pc${open?' open':''}" data-k="${esc(p.key)}">
-  <div class="ph"><span class="pr">${i+1}</span><b class="pn">${esc(p.name)}</b>${p.inLast?'':`<span class="tag">last seen ${pDay(p.date)}</span>`}
-   <button class="g pt" data-tog="${esc(p.key)}" aria-expanded="${open}">${open?'Close':'Options'}</button></div>
-  <div class="pg">${pStat('Power',p.power,p.pd)}${pStat('Kills',p.kills,p.kd)}${pStat('Arena 1v1',p.a1,p.a1d)}
+  <div class="ph" data-tog="${esc(p.key)}" role="button" aria-expanded="${open}"><span class="pr">${i+1}</span><b class="pn">${esc(p.name)}</b>${p.inLast?'':`<span class="tag">last seen ${pDay(p.date)}</span>`}
+   <span class="pq"><span class="pql">${sv[0]}</span> ${short(sv[1])}</span><span class="pchev">${open?'▴':'▾'}</span></div>
+  ${open?`<div class="pb"><div class="pg">${pStat('Power',p.power,p.pd)}${pStat('Kills',p.kills,p.kd)}${pStat('Arena 1v1',p.a1,p.a1d)}
    ${pStat('Arena 3v3',p.a3,p.a3d,p.f3?`<span class="pf">${p.f3.map((v,j)=>`F${j+1} ${short(v)}`).join(' · ')}</span>`:'')}</div>
   <div class="pcat"><div class="pch">Power categories${p.cd&&p.cd!==pRows.newest?` <span class="pd">${pDay(p.cd)}</span>`:''}</div>
-   ${p.cats?`<div class="pcg">${CATS.map((c,j)=>`<div><span class="pl">${esc(c)}</span><b class="pv">${short(p.cats[j])}</b></div>`).join('')}</div>`
+   ${p.cats?`<div class="pcg">${CATS.map((c,j)=>`<div><span class="plb">${esc(c)}</span><b class="pv">${short(p.cats[j])}</b></div>`).join('')}</div>`
     :'<div class="mu small">Not recorded yet (only the Details screen shows them).</div>'}</div>
-  ${open?`<div class="row pa"><button class="g" data-ren="${esc(p.key)}">Rename</button><button class="g" data-ed="${esc(p.key)}">${ed?'Close edit':'Edit stats'}</button><button class="g" data-mg="${esc(p.key)}">${mg?'Close merge':'Same as another player'}</button><button class="g danger" data-rm="${esc(p.key)}">Remove player</button></div>${ed?editHTML(p.key):''}${mg?mergeHTML(p.key):''}`:''}
+  <div class="row pa"><button class="g" data-ren="${esc(p.key)}">Rename</button><button class="g" data-ed="${esc(p.key)}">${ed?'Close edit':'Edit stats'}</button><button class="g" data-mg="${esc(p.key)}">${mg?'Close merge':'Same as another player'}</button><button class="g danger" data-rm="${esc(p.key)}">Remove player</button></div>${ed?editHTML(p.key):''}${mg?mergeHTML(p.key):''}</div>`:''}
  </div>`;}
 function drawPlayers(){
  const q=norm($('#psearch').value||'');
  // players still in the latest snapshot come first, then the rest
  const rows=sortRows(pRows.filter(p=>!q||p.key.includes(q)),pSt.k,pSt.d).sort((a,b)=>b.inLast-a.inLast);
  $('#psort').innerHTML=sortBarHTML(pSt,P_OPTS);
- $('#pl2').innerHTML=rows.length?rows.map(playerCard).join(''):'<div class="card mu center" style="padding:14px">No matches.</div>';}
+ $('#pl2').innerHTML=rows.length?rows.map(playerCard).join(''):'<div class="mu center" style="padding:14px">No matches.</div>';}
 
 bindSort($('#psort'),$('#pl2'),pSt,'psort',()=>drawPlayers());
 $('#psearch').oninput=()=>drawPlayers();
 $('#pl2').addEventListener('click',async e=>{
+ const t=e.target.closest('[data-tog]');
+ if(t){const k=t.dataset.tog;if(openP.has(k)){openP.delete(k);if(editP&&editP.key===k)editP=null;if(mergeP&&mergeP.key===k)mergeP=null;}else openP.add(k);drawPlayers();return;}
  const b=e.target.closest('button');
  if(!b)return;
  if(b.dataset.tog){const k=b.dataset.tog;if(openP.has(k)){openP.delete(k);if(editP&&editP.key===k)editP=null;if(mergeP&&mergeP.key===k)mergeP=null;}else openP.add(k);drawPlayers();return;}
