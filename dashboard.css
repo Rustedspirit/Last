@@ -58,6 +58,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 .nav.hid{transform:translateY(-100%)}
 @media(prefers-reduced-motion:reduce){.nav{transition:none}}
 .nav a.on{background:#f59e0b;color:#1a1204;font-weight:600}
+/* logged in: only the section picked in the menu is shown (dashboard.js setTabs) */
+body.tabs section.band:not(.cur){display:none}
+body.tabs section.band.cur{min-height:calc(100vh - 140px)}
 
 /* 1 · Dashboard: game HUD, dark in both themes */
 .cmd{background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px),#11151c;color:#eef2f6;--mu:#9aa6b4;--up:#4ade80;--dn:#f87171}

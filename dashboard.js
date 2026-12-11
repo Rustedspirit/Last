@@ -292,14 +292,30 @@ function gate(){
  const ok=canPick();$('#pick').hidden=!ok;
  if(!ok)defPick();
 }
-function render(){gate();const D=diff();overview(D);movers(D);mix(D);arena(D);arenaPower(D);playerTable(D);}
+function render(){gate();const D=diff();overview(D);movers(D);mix(D);arena(D);arenaPower(D);playerTable(D);if(tabbed())setTabs();} // Arena power may have just appeared or gone
 $('#da').onchange=e=>{ia=+e.target.value;render();};
 $('#db').onchange=e=>{ib=+e.target.value;render();};
 
-// sticky menu: tap scrolls to the section, the current section stays highlighted
+// sticky menu: tap scrolls to the section (or opens it as a tab when logged in), the current section stays highlighted
 const nav=$('.nav'),links=[...nav.querySelectorAll('a')];
 const smooth=()=>matchMedia('(prefers-reduced-motion: no-preference)').matches?'smooth':'auto';
-nav.onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const s=$(a.getAttribute('href'));if(s)s.scrollIntoView({behavior:smooth(),block:'start'});mark(a.getAttribute('href').slice(1));};
+// logged in: one section at a time, like tabs (Dashboard, Kill feed, … Manage). Visitors keep the long scrolling page.
+const bands=[...document.querySelectorAll('section.band')];
+const tabbed=()=>document.body.classList.contains('tabs');
+function showTab(id,top){
+ const s=bands.find(b=>b.id===id&&!b.hidden)||bands[0];id=s.id;
+ bands.forEach(b=>b.classList.toggle('cur',b===s));curSec=id;mark(id);
+ try{history.replaceState(null,'',id==='overview'?location.pathname+location.search:'#'+id);}catch(e){}
+ if(top!==false)scrollTo(0,0);}
+function setTabs(){
+ const on=APP&&loggedIn();document.body.classList.toggle('tabs',on);
+ if(on){const h=location.hash.slice(1);showTab(bands.some(b=>b.id===h&&!b.hidden)?h:(curSec||'overview'),false);}
+ else bands.forEach(b=>b.classList.remove('cur'));}
+nav.onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();const id=a.getAttribute('href').slice(1);
+ if(tabbed()){showTab(id);return;}
+ const s=$('#'+id);if(s)s.scrollIntoView({behavior:smooth(),block:'start'});mark(id);};
+// the header Upload / Manage button opens the Manage tab
+$('#hqbtn').addEventListener('click',e=>{if(tabbed()){e.preventDefault();showTab('hq');}});
 function mark(id){links.forEach(l=>{const on=l.getAttribute('href')==='#'+id;l.classList.toggle('on',on);if(on){l.setAttribute('aria-current','true');nav.scrollTo({left:l.offsetLeft-(nav.clientWidth-l.offsetWidth)/2,behavior:smooth()});}else l.removeAttribute('aria-current');});}
 // hide the menu while scrolling down, show it again on a small scroll up
 let lastY=scrollY,ticking=false,lockUntil=0;
@@ -311,9 +327,10 @@ function onScroll(){const y=scrollY,dy=y-lastY;
 addEventListener('scroll',()=>{if(!ticking){ticking=true;requestAnimationFrame(onScroll);}},{passive:true});
 nav.addEventListener('click',()=>{lockUntil=Date.now()+1200;nav.classList.remove('hid');},true);
 let curSec='';
-const secObs=new IntersectionObserver(es=>{const v=es.filter(e=>e.isIntersecting);if(!v.length)return;const id=v[0].target.id;if(id!==curSec){curSec=id;mark(id);}},{rootMargin:'-70px 0px -65% 0px'});
+const secObs=new IntersectionObserver(es=>{if(tabbed())return;const v=es.filter(e=>e.isIntersecting);if(!v.length)return;const id=v[0].target.id;if(id!==curSec){curSec=id;mark(id);}},{rootMargin:'-70px 0px -65% 0px'});
 document.querySelectorAll('section.band').forEach(s=>secObs.observe(s));
 mark('overview');
+setTabs();
 if(!APP){fillPick();render();}
 // data: logged-in players see this phone's synced snapshots, visitors see public.json
 async function boot(){
@@ -333,7 +350,7 @@ async function login(){
  const go=async()=>{const pw=$('#lockpw').value,name=$('#lockname').value.trim().slice(0,30);
   if(!name){$('#lockmsg').textContent='Enter your username.';return;}if(!pw)return;
   $('#lockgo').disabled=true;$('#lockmsg').textContent='Unlocking…';
-  if(await tryUnlock(u,pw,name)){$('#lockcard').hidden=true;$('#lockpw').value='';showWho();if(typeof hqRefresh==='function')hqRefresh();toast('Logged in. Manage is at the bottom of the page.');await boot();sync();}
+  if(await tryUnlock(u,pw,name)){$('#lockcard').hidden=true;$('#lockpw').value='';showWho();if(typeof hqRefresh==='function')hqRefresh();setTabs();toast('Logged in. Manage is in the menu.');await boot();sync();}
   else $('#lockmsg').textContent='Wrong password.';
   $('#lockgo').disabled=false;};
  $('#lockgo').onclick=go;$('#lockpw').onkeydown=e=>{if(e.key==='Enter')go();};
